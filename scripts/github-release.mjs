@@ -38,6 +38,34 @@ const GENERIC_IMPROVEMENTS = {
  * Extend when adding major UI features so multilingual sections stay accurate.
  */
 const THEME_HIGHLIGHTS = {
+  popupRedesign: {
+    en: 'Redesigned the popup: a download-settings bar (folder + tolerance summary), a quality list with Download and Copy on each item, click-to-rename filename, and a clearer empty state when no video is found. The queue header shows that up to 6 downloads can run at once.',
+    zh_CN: '弹窗改版：顶部下载设置栏（默认目录 + 缺段容忍摘要）、清晰度列表（每项可下载/复制）、点击即可改文件名，以及没有资源时的空状态。队列标题标明最多同时下载 6 个任务。',
+    es: 'Popup rediseñado: barra de ajustes de descarga (carpeta + tolerancia), lista de calidades con Descargar y Copiar en cada ítem, nombre de archivo editable y un estado vacío más claro. La cola indica hasta 6 descargas a la vez.',
+    ar: 'أُعيد تصميم النافذة: شريط إعدادات التنزيل (المجلد + نسبة التسامح)، قائمة جودات مع تنزيل ونسخ لكل عنصر، اسم ملف قابل للتعديل، وحالة فارغة أوضح. تُظهر القائمة أنه يمكن تشغيل حتى 6 تنزيلات معاً.',
+    hi: 'पॉपअप नया रूप: डाउनलोड सेटिंग बार (फ़ोल्डर + टॉलरेंस सारांश), हर आइटम पर Download/Copy के साथ क्वालिटी सूची, क्लिक करके फ़ाइल नाम, और कोई वीडियो न मिलने पर साफ़ खाली स्थिति। कतार में एक साथ अधिकतम 6 डाउनलोड दिखते हैं।',
+  },
+  downloadTolerance: {
+    en: 'Download settings include missing-segment tolerance for HLS: complete-only, or allow 1% / 5% / 10% missing segments so a new task can still finish when a few segments fail.',
+    zh_CN: '下载设置可选择 HLS 缺段容忍：仅完整文件，或允许 1% / 5% / 10% 分片缺失，新任务在少量分片失败时仍可完成。',
+    es: 'Los ajustes permiten tolerancia de segmentos HLS faltantes: solo completo, o 1% / 5% / 10% para que la tarea termine si fallan pocos segmentos.',
+    ar: 'تتيح الإعدادات التسامح مع مقاطع HLS الناقصة: اكتمال فقط، أو 1٪ / 5٪ / 10٪ حتى تكتمل المهمة إذا فشل عدد قليل من المقاطع.',
+    hi: 'डाउनलोड सेटिंग में HLS मिसिंग सेगमेंट टॉलरेंस: केवल पूरा फ़ाइल, या 1% / 5% / 10% कमी मान्य ताकि कुछ सेगमेंट फेल होने पर भी काम पूरा हो।',
+  },
+  taskCardActions: {
+    en: 'Queue cards now have Pause / Resume, a Save downloaded part button, and a ⋯ More menu to copy the source page URL, copy the media URL, or delete the task. Failed and “needs attention” states are labeled on the card.',
+    zh_CN: '队列任务卡片增加暂停/继续、「保存已下载部分」，以及 ⋯ 更多菜单（复制来源页、复制资源地址、删除）。失败和「需要处理」会直接标在卡片上。',
+    es: 'Las tarjetas de la cola incluyen Pausar / Reanudar, Guardar la parte descargada y un menú ⋯ para copiar la URL de la página, copiar el recurso o eliminar. Los estados fallido y “necesita atención” se ven en la tarjeta.',
+    ar: 'بطاقات القائمة تتضمن إيقاف/استئناف، حفظ الجزء المُنزَّل، وقائمة ⋯ لنسخ رابط الصفحة أو رابط الوسائط أو الحذف. تظهر حالتا الفشل و«يحتاج انتباهاً» على البطاقة.',
+    hi: 'कतार कार्ड में पॉज़/रिज्यूम, सेव डाउनलोडेड पार्ट, और ⋯ मेनू (स्रोत पेज URL, मीडिया URL कॉपी, या हटाएँ)। Failed और “needs attention” कार्ड पर दिखते हैं।',
+  },
+  partialSave: {
+    en: 'HLS downloads retry each segment up to 4 times. If some still fail, you can save a partial video; history marks it as partial with the missing-segment count.',
+    zh_CN: 'HLS 每个分片最多重试 4 次；仍失败时可保存不完整视频，历史记录会标明缺段数量。',
+    es: 'HLS reintenta cada segmento hasta 4 veces. Si algunos fallan, puedes guardar un vídeo parcial; el historial lo marca con el número de segmentos faltantes.',
+    ar: 'يعيد HLS محاولة كل مقطع حتى 4 مرات. إن بقي نقص يمكن حفظ فيديو جزئي، ويُعلَّم السجل بعدد المقاطع الناقصة.',
+    hi: 'HLS हर सेगमेंट को अधिकतम 4 बार फिर कोशिश करता है। फिर भी कमी हो तो आंशिक वीडियो सेव कर सकते हैं; इतिहास में missing segments गिने जाते हैं।',
+  },
   downloadSpeed: {
     en: 'Download queue shows real-time speed with a stable single-line layout (no layout shift when speed updates).',
     zh_CN: '下载队列显示实时速度，单行布局更稳定，速度文字变化时不再抖动。',
@@ -141,18 +169,107 @@ const KEY_TO_THEME = {
   downloadSubdirPlaceholder: 'downloadSubdir',
   popupSupportStar: 'popupGithubCta',
   popupSupportBug: 'popupGithubCta',
+  queueTitle: 'popupRedesign',
+  queueConcurrency: 'popupRedesign',
+  popupDownloadSettings: 'popupRedesign',
+  popupDefaultFolder: 'popupRedesign',
+  popupFilenameEditHint: 'popupRedesign',
+  popupChooseQuality: 'popupRedesign',
+  popupQualityCount: 'popupRedesign',
+  popupNoResources: 'popupRedesign',
+  popupNoResourcesHint: 'popupRedesign',
+  toastSettingsFailed: 'popupRedesign',
+  downloadToleranceLabel: 'downloadTolerance',
+  downloadToleranceHint: 'downloadTolerance',
+  downloadToleranceStrict: 'downloadTolerance',
+  popupToleranceSummary: 'downloadTolerance',
+  popupStrictSummary: 'downloadTolerance',
+  taskActionMore: 'taskCardActions',
+  taskActionCopyPage: 'taskCardActions',
+  taskActionCopyResource: 'taskCardActions',
+  taskActionSavePartial: 'taskCardActions',
+  taskStatusNeedsAttention: 'taskCardActions',
+  taskStatusFailed: 'taskCardActions',
+  taskErrorCount: 'taskCardActions',
+  taskProgressLabel: 'taskCardActions',
+  toastLinkCopied: 'taskCardActions',
+  toastCopyFailed: 'taskCardActions',
+  taskSavePartialHint: 'partialSave',
+  taskRetryAttempt: 'partialSave',
+  taskRetriesExhaustedHint: 'partialSave',
+  taskPartialSavingHint: 'partialSave',
+  toastPartialSaving: 'partialSave',
+  toastPartialFailed: 'partialSave',
+  toastPartialComplete: 'partialSave',
+  historyPartial: 'partialSave',
 };
+
+/**
+ * Fallback when a new locale key is not listed in KEY_TO_THEME.
+ * Longest matching prefix wins so taskActionSavePartial maps before taskAction.
+ */
+const KEY_PREFIX_TO_THEME = [
+  { prefix: 'downloadTolerance', theme: 'downloadTolerance' },
+  { prefix: 'popupTolerance', theme: 'downloadTolerance' },
+  { prefix: 'popupStrict', theme: 'downloadTolerance' },
+  { prefix: 'toastPartial', theme: 'partialSave' },
+  { prefix: 'taskPartial', theme: 'partialSave' },
+  { prefix: 'taskSavePartial', theme: 'partialSave' },
+  { prefix: 'taskRetries', theme: 'partialSave' },
+  { prefix: 'taskRetry', theme: 'partialSave' },
+  { prefix: 'historyPartial', theme: 'partialSave' },
+  { prefix: 'taskAction', theme: 'taskCardActions' },
+  { prefix: 'taskStatus', theme: 'taskCardActions' },
+  { prefix: 'taskProgress', theme: 'taskCardActions' },
+  { prefix: 'toastLink', theme: 'taskCardActions' },
+  { prefix: 'toastCopy', theme: 'taskCardActions' },
+  { prefix: 'popupDownloadSettings', theme: 'popupRedesign' },
+  { prefix: 'popupDefaultFolder', theme: 'popupRedesign' },
+  { prefix: 'popupChooseQuality', theme: 'popupRedesign' },
+  { prefix: 'popupQuality', theme: 'popupRedesign' },
+  { prefix: 'popupNoResources', theme: 'popupRedesign' },
+  { prefix: 'popupFilename', theme: 'popupRedesign' },
+  { prefix: 'queueConcurrency', theme: 'popupRedesign' },
+];
+
+/**
+ * Map changed source paths to user-facing themes.
+ * Use this for UI files; do not map site extractors to "added site" themes
+ * (a later tweak would wrongly claim the site is new).
+ */
+const FILE_THEME_RULES = [
+  { theme: 'taskCardActions', test: /src\/pages\/popup\/components\/DownloadTaskCard/ },
+  { theme: 'popupRedesign', test: /src\/pages\/popup\/Popup\.(tsx|css|test)/ },
+  { theme: 'downloadTolerance', test: /downloadSettingsStorage/ },
+  { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
+];
+
+/** Group shipped paths in the Changes section (vs previous tag, including working tree). */
+const CHANGE_AREAS = [
+  { label: 'Popup UI', test: /^src\/pages\/popup\// },
+  {
+    label: 'Download queue / HLS',
+    test: /src\/pages\/background\/index|video-download-core|downloadQueueStorage|downloadSettingsStorage|downloadHistoryStorage/,
+  },
+  { label: 'Site extractors', test: /sites\// },
+  { label: 'Locales', test: /^public\/_locales\// },
+  { label: 'Docs', test: /^README/ },
+];
 
 /** Match commit subject/body text to release themes. */
 const COMMIT_THEME_RULES = [
-  { theme: 'downloadSpeed', test: /speed|jitter|layout|queue.*ui|task-speed/i },
+  { theme: 'popupRedesign', test: /popup.*(ui|redesign)|DownloadTaskCard|quality picker|empty state|queueConcurrency|弹窗改版/i },
+  { theme: 'downloadTolerance', test: /tolerance|missing segment|maxMissingPercent|缺段/i },
+  { theme: 'taskCardActions', test: /save downloaded part|taskActionMore|copy (source )?page URL|Copy resource|更多操作/i },
+  { theme: 'partialSave', test: /partial save|savePartial|partialExport|retriesExhausted|保存已下载/i },
+  { theme: 'downloadSpeed', test: /taskSpeed|real-time speed|layout shift|speed jitter/i },
   { theme: 'taskDetails', test: /task-detail|taskQuality|taskFormat|清晰度/i },
-  { theme: 'historyOpenPage', test: /history|pageUrl|open.*page|download history/i },
-  { theme: 'toastDuration', test: /toast/i },
+  { theme: 'historyOpenPage', test: /historyTooltipOpenPage|download history|open source page/i },
+  { theme: 'toastDuration', test: /toast.*(duration|dismiss)|dismiss.*toast/i },
   { theme: 'downloadSubdir', test: /subdir|subdirectory|download.?path|downloadSubdir|下载子目录/i },
   { theme: 'pornhubUploaderPath', test: /uploader|usernameBadges|pornhub.*path|uploader\/title/i },
   { theme: 'filenameDupFix', test: /contentEditable|filename.*dup|重复|fileName.*display|m3u8-filename/i },
-  { theme: 'pauseResumePlayback', test: /pause|resume|playable|无法播放|opfs.*append|pauseSoft/i },
+  { theme: 'pauseResumePlayback', test: /pauseSoft|opfs.*append|无法播放|would not play/i },
   { theme: 'missav123av', test: /missav|123av|surrit|javplayer/i },
   { theme: 'pornhubChannelName', test: /usernameWrap|getPornhubUploaderName|related.?video|channel name|uploader name/i },
   { theme: 'popupGithubCta', test: /popupSupport|star this repo|report a bug|github.*star|给仓库点/i },
@@ -233,7 +350,7 @@ Options:
   --full                 Shorthand: --publish --commit --push (one-shot release)
   --commit               git add -A && git commit before tagging (use with --publish)
   --push                 git push current branch + release tag after publish
-  --skip-build           Skip pnpm build:crx
+  --skip-build           Skip pnpm build:crx (use to regenerate notes only)
   --body-file <path>     Use this markdown as the full release notes (skip auto-generation)
   --notes-file <path>    Append custom markdown to auto-generated release notes
   --commit-message <msg> Commit message (default: chore: release v<version>)
@@ -242,6 +359,7 @@ Options:
 
 Examples:
   node scripts/github-release.mjs --dry-run
+  node scripts/github-release.mjs --dry-run --skip-build
   node scripts/github-release.mjs --full
   node scripts/github-release.mjs --publish --commit --push
   node scripts/github-release.mjs --publish --body-file ./releases/RELEASE_NOTES_v1.2.0.md --skip-build
@@ -356,6 +474,67 @@ function collectChangedMessageKeys(prevTag) {
   return [...new Set([...diff.added, ...diff.changed])];
 }
 
+/** Resolve a locale key to a theme via exact map, then longest prefix. */
+function themeForMessageKey(key) {
+  if (KEY_TO_THEME[key]) return KEY_TO_THEME[key];
+  let best = '';
+  let theme = null;
+  for (const rule of KEY_PREFIX_TO_THEME) {
+    if (key === rule.prefix || key.startsWith(rule.prefix)) {
+      if (rule.prefix.length > best.length) {
+        best = rule.prefix;
+        theme = rule.theme;
+      }
+    }
+  }
+  return theme;
+}
+
+/** Paths changed vs previous tag, including uncommitted working-tree files. */
+function listChangedPaths(prevTag) {
+  if (!prevTag) return [];
+  const names = new Set();
+  for (const spec of [`${prevTag}...HEAD`, prevTag]) {
+    try {
+      const out = run(`git diff --name-only ${spec}`);
+      for (const line of out.split('\n')) {
+        if (line) names.add(line);
+      }
+    } catch (error) {
+      console.warn('[release] git diff --name-only failed', spec, error);
+    }
+  }
+  return [...names].filter(
+    filePath =>
+      !filePath.startsWith('releases/') &&
+      !filePath.startsWith('dist/') &&
+      !filePath.startsWith('.styleseed/') &&
+      !filePath.includes('/dist/'),
+  );
+}
+
+/** Shorten a path for the Changes file list. */
+function shortPath(filePath) {
+  const parts = filePath.split('/');
+  return parts.slice(-2).join('/');
+}
+
+/** Group shipped files by product area for the Changes section. */
+function formatFileGroups(paths) {
+  if (!paths.length) return [];
+  const lines = [];
+  const used = new Set();
+  for (const area of CHANGE_AREAS) {
+    const files = paths.filter(filePath => area.test.test(filePath));
+    files.forEach(filePath => used.add(filePath));
+    if (!files.length) continue;
+    const names = files.map(shortPath);
+    const extra = names.length > 8 ? `, … (${names.length} files)` : '';
+    lines.push(`- **${area.label}:** ${names.slice(0, 8).join(', ')}${extra}`);
+  }
+  return lines;
+}
+
 /**
  * Map one commit's subject and body to configured release themes.
  * A match uses THEME_HIGHLIGHTS in every locale instead of the generic bug-fix line.
@@ -373,18 +552,31 @@ function themesForCommit(commit) {
   return matched;
 }
 
-/** Detect release themes from locale diffs and commit messages. */
-function detectReleaseThemes(prevTag, commits) {
+/** Detect release themes from locale diffs, file paths, and commit messages. */
+function detectReleaseThemes(prevTag, commits, changedPaths = []) {
   const themes = new Set();
+  const unmappedKeys = [];
   for (const key of collectChangedMessageKeys(prevTag)) {
-    const theme = KEY_TO_THEME[key];
+    const theme = themeForMessageKey(key);
     if (theme) themes.add(theme);
+    else unmappedKeys.push(key);
+  }
+  for (const filePath of changedPaths) {
+    for (const rule of FILE_THEME_RULES) {
+      if (rule.test.test(filePath)) themes.add(rule.theme);
+    }
   }
   for (const commit of commits) {
     if (isExcludedCommit(commit.subject)) continue;
     for (const theme of themesForCommit(commit)) themes.add(theme);
   }
-  return [...themes];
+  const order = Object.keys(THEME_HIGHLIGHTS);
+  const sorted = [...themes].sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
+  return { themes: sorted, unmappedKeys };
 }
 
 /** Collect git commits with hash, subject, and body since previous tag. */
@@ -432,34 +624,40 @@ function commitToSummary(subject) {
   return subject;
 }
 
-/** Format detailed Changes section from commit list. */
-function formatChangesSection(commits) {
+/** Format detailed Changes section from commit list plus shipped file groups. */
+function formatChangesSection(commits, changedPaths = []) {
   const releaseCommits = commits.filter(commit => !isExcludedCommit(commit.subject));
-  if (!releaseCommits.length) {
-    return ['- No commits since previous tag (or first release).'];
-  }
-
   const lines = [];
-  for (const commit of releaseCommits.slice(0, 40)) {
-    lines.push(`- **${commit.subject}** (\`${commit.hash}\`)`);
-    if (commit.body) {
-      for (const line of commit.body.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed) lines.push(`  ${trimmed}`);
+
+  if (releaseCommits.length) {
+    for (const commit of releaseCommits.slice(0, 40)) {
+      lines.push(`- **${commit.subject}** (\`${commit.hash}\`)`);
+      if (commit.body) {
+        for (const line of commit.body.split('\n')) {
+          const trimmed = line.trim();
+          if (trimmed) lines.push(`  ${trimmed}`);
+        }
       }
     }
+    if (releaseCommits.length > 40) {
+      lines.push(`- … and ${releaseCommits.length - 40} more commits`);
+    }
+  } else {
+    lines.push('- No user-facing commits since previous tag (release chore only, or first release).');
   }
-  if (releaseCommits.length > 40) {
-    lines.push(`- … and ${releaseCommits.length - 40} more commits`);
+
+  const fileGroups = formatFileGroups(changedPaths);
+  if (fileGroups.length) {
+    lines.push('', 'Shipped since previous tag (includes uncommitted files when present):', '', ...fileGroups);
   }
   return lines;
 }
 
 /** Build multilingual user-facing highlight sections (not raw i18n key diffs). */
-function buildMultilingualSections(prevTag, commits) {
-  const themes = detectReleaseThemes(prevTag, commits);
+function buildMultilingualSections(prevTag, commits, changedPaths = []) {
+  const { themes, unmappedKeys } = detectReleaseThemes(prevTag, commits, changedPaths);
   const releaseCommits = commits.filter(commit => !isExcludedCommit(commit.subject));
-  if (!themes.length && !releaseCommits.length) return [];
+  if (!themes.length && !releaseCommits.length && !changedPaths.length) return { sections: [], themes, unmappedKeys };
 
   const localeOrder = ['en', 'zh_CN', 'es', 'ar', 'hi'];
   const sections = [];
@@ -489,7 +687,7 @@ function buildMultilingualSections(prevTag, commits) {
       }
     }
 
-    if (!bullets.length && releaseCommits.length) {
+    if (!bullets.length && (releaseCommits.length || changedPaths.length)) {
       bullets.push(`- ${GENERIC_IMPROVEMENTS[locale] || GENERIC_IMPROVEMENTS.en}`);
     }
     if (!bullets.length) continue;
@@ -498,7 +696,7 @@ function buildMultilingualSections(prevTag, commits) {
     sections.push(`### ${title}`, '', ...bullets, '');
   }
 
-  return sections;
+  return { sections, themes, unmappedKeys };
 }
 
 /** Build default CRX/ZIP artifact paths from package metadata. */
@@ -510,7 +708,7 @@ function defaultArtifactPaths(name, version) {
 }
 
 /** Generate full release notes markdown. */
-function buildReleaseNotes({ version, prevTag, customNotesPath, commits, multilingualSections }) {
+function buildReleaseNotes({ version, prevTag, customNotesPath, commits, multilingualSections, changedPaths }) {
   const lines = [`## v${version}`, ''];
 
   if (prevTag) {
@@ -518,7 +716,7 @@ function buildReleaseNotes({ version, prevTag, customNotesPath, commits, multili
   }
 
   lines.push('### Changes', '');
-  lines.push(...formatChangesSection(commits), '');
+  lines.push(...formatChangesSection(commits, changedPaths), '');
 
   if (multilingualSections.length) {
     lines.push('### Release highlights', '', ...multilingualSections);
@@ -678,7 +876,21 @@ function main() {
   }
 
   const commits = prevTag ? collectDetailedCommits(prevTag) : [];
-  const multilingualSections = prevTag ? buildMultilingualSections(prevTag, commits) : [];
+  const changedPaths = prevTag ? listChangedPaths(prevTag) : [];
+  const { sections: multilingualSections, themes, unmappedKeys } = prevTag
+    ? buildMultilingualSections(prevTag, commits, changedPaths)
+    : { sections: [], themes: [], unmappedKeys: [] };
+
+  if (!themes.length && (unmappedKeys.length || changedPaths.some(p => /^src\/pages\/popup\//.test(p)))) {
+    console.warn('\nWarning: release highlights fell back to the generic line.');
+    console.warn('Map new locale keys / popup files in THEME_HIGHLIGHTS, KEY_TO_THEME, KEY_PREFIX_TO_THEME, or FILE_THEME_RULES.');
+    if (unmappedKeys.length) {
+      console.warn(`Unmapped locale keys: ${unmappedKeys.join(', ')}`);
+    }
+  } else if (unmappedKeys.length) {
+    console.warn(`\nNote: locale keys with no theme mapping: ${unmappedKeys.join(', ')}`);
+  }
+
   let notes;
   if (options.bodyFile) {
     const abs = path.resolve(ROOT, options.bodyFile);
@@ -694,6 +906,7 @@ function main() {
       customNotesPath: options.notesFile,
       commits,
       multilingualSections,
+      changedPaths,
     });
   }
 
