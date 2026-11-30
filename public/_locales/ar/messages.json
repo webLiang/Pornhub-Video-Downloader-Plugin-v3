@@ -407,13 +407,49 @@
     "description": "popupQualityCount",
     "message": "$1 متاحة"
   },
+  "popupResourcesLoading": {
+    "description": "popupResourcesLoading",
+    "message": "جارٍ قراءة موارد الفيديو…"
+  },
+  "popupResourcesLoadingHint": {
+    "description": "popupResourcesLoadingHint",
+    "message": "جارٍ التحقق من الجودات المتاحة."
+  },
+  "popupResourcesSlow": {
+    "description": "popupResourcesSlow",
+    "message": "الموقع يستجيب ببطء. لا يزال البحث جاريًا…"
+  },
+  "popupResourcesFailed": {
+    "description": "popupResourcesFailed",
+    "message": "تعذّر قراءة موارد الفيديو"
+  },
+  "popupResourcesTimeoutHint": {
+    "description": "popupResourcesTimeoutHint",
+    "message": "لم يستجب الموقع في الوقت المحدد. حاول مرة أخرى."
+  },
+  "popupResourcesUnavailableHint": {
+    "description": "popupResourcesUnavailableHint",
+    "message": "حدّث صفحة الفيديو ثم حاول مرة أخرى."
+  },
+  "popupResourcesFailedHint": {
+    "description": "popupResourcesFailedHint",
+    "message": "فشل طلب الموارد. حاول مرة أخرى."
+  },
+  "popupResourcesRetry": {
+    "description": "popupResourcesRetry",
+    "message": "إعادة المحاولة"
+  },
+  "popupResourcesRescan": {
+    "description": "popupResourcesRescan",
+    "message": "إعادة البحث"
+  },
   "popupNoResources": {
     "description": "popupNoResources",
     "message": "لم يتم العثور على فيديو قابل للتنزيل"
   },
   "popupNoResourcesHint": {
     "description": "popupNoResourcesHint",
-    "message": "ابدأ التشغيل في صفحة فيديو مدعومة، ثم أعد فتح الإضافة."
+    "message": "ابدأ التشغيل في صفحة فيديو مدعومة، ثم اختر إعادة البحث."
   }
 }
 

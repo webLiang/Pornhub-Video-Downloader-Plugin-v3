@@ -36,6 +36,9 @@ type VideoInfo = {
   fallbackUrls?: string[];
 };
 
+type VideoInfoResponse = { pageTitle?: string; videoInfos?: VideoInfo[]; error?: string };
+type ResourceError = 'failed' | 'unavailable' | 'timeout';
+
 const manifestData = chrome.runtime.getManifest();
 
 const GITHUB_REPO_URL = 'https://github.com/webLiang/Pornhub-Video-Downloader-Plugin-v3';
@@ -90,6 +93,12 @@ function sanitizeDownloadFileName(rawName: string, fallback = 'video', keepChann
 
 const Popup = () => {
   const [videoInfos, setvideoInfos] = useState<Array<VideoInfo>>([]);
+  const [resourceState, setResourceState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [resourceError, setResourceError] = useState<ResourceError>('failed');
+  const [showResourceSkeleton, setShowResourceSkeleton] = useState(false);
+  const [resourceSlow, setResourceSlow] = useState(false);
+  const resourceRequestRef = useRef(0);
+  const resourceCleanupRef = useRef<() => void>(() => {});
   const [remoteVersion, setRemoteVersion] = useState('0.0.0');
   const { toasts, showSuccess, showError, showInfo, showWarning, removeToast } = useToast();
 
@@ -185,6 +194,93 @@ const Popup = () => {
     }
   };
 
+  /** Each lookup owns its timers and response, including retries after a timeout. */
+  const loadResources = (forceRefresh = false) => {
+    resourceCleanupRef.current();
+    const requestId = ++resourceRequestRef.current;
+    const isCurrent = () => resourceRequestRef.current === requestId;
+    let settled = false;
+    let skeletonShownAt: number | undefined;
+    let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    setResourceState('loading');
+    setShowResourceSkeleton(false);
+    setResourceSlow(false);
+    const skeletonTimer = setTimeout(() => {
+      if (!isCurrent() || settled) return;
+      skeletonShownAt = Date.now();
+      setShowResourceSkeleton(true);
+    }, 300);
+    const slowTimer = setTimeout(() => {
+      if (isCurrent() && !settled) setResourceSlow(true);
+    }, 5000);
+    const clearRequestTimers = () => {
+      clearTimeout(skeletonTimer);
+      clearTimeout(slowTimer);
+      clearTimeout(timeoutTimer);
+    };
+    const finish = (response?: VideoInfoResponse, error?: ResourceError) => {
+      if (!isCurrent() || settled) return;
+      settled = true;
+      clearRequestTimers();
+      const applyResult = () => {
+        if (!isCurrent()) return;
+        setShowResourceSkeleton(false);
+        if (error || response?.error || !response || !Array.isArray(response.videoInfos)) {
+          setResourceError(error || 'failed');
+          setResourceState('error');
+          return;
+        }
+        if (response.pageTitle) setPageTitle(response.pageTitle);
+        const sortedInfos = sortVideoInfosByQualityDesc(response.videoInfos);
+        setvideoInfos(sortedInfos);
+        setResourceState('ready');
+        // Only overwrite default filename when response title matches current tab (avoid wrong title from sidebar/recommended)
+        chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+          const runtimeError = chrome.runtime.lastError;
+          if (runtimeError || !isCurrent()) return;
+          const tabTitle = (tabs[0]?.title || '').trim();
+          const pageTitle = (response.pageTitle || '').trim();
+          const firstVideoTitle = (sortedInfos[0]?.title || '').trim();
+          // Pornhub uses "uploader/title"; Xvideos uses "uploader--title". Compare the title segment to the tab.
+          const titleBasename = (name: string) => {
+            const slashParts = name.replace(/\\/g, '/').split('/').filter(Boolean);
+            const afterSlash = (slashParts[slashParts.length - 1] || name).trim();
+            const dashIdx = afterSlash.indexOf('--');
+            if (dashIdx >= 0) {
+              return afterSlash.slice(dashIdx + 2).trim() || afterSlash;
+            }
+            return afterSlash;
+          };
+          const firstBase = titleBasename(firstVideoTitle);
+
+          const pageMatchesTab =
+            pageTitle && tabTitle && (tabTitle.includes(pageTitle) || pageTitle.includes(tabTitle));
+          const firstMatchesTab =
+            firstBase && tabTitle && (tabTitle.includes(firstBase) || firstBase.includes(tabTitle));
+          const snifferHasUploader = firstVideoTitle.includes('/') || firstVideoTitle.includes('--');
+
+          if (firstVideoTitle && (firstMatchesTab || snifferHasUploader)) {
+            // Prefer uploader/title from site sniffer when it looks like the current video
+            setDefaultFileName(firstVideoTitle);
+          } else if (pageMatchesTab && pageTitle) {
+            setDefaultFileName(pageTitle);
+          } else if (tabTitle) {
+            setDefaultFileName(tabTitle);
+          }
+        });
+      };
+      const remaining = skeletonShownAt === undefined ? 0 : Math.max(0, 300 - (Date.now() - skeletonShownAt));
+      if (remaining) finishTimer = setTimeout(applyResult, remaining);
+      else applyResult();
+    };
+    const timeoutTimer = setTimeout(() => finish(undefined, 'timeout'), 30000);
+    resourceCleanupRef.current = () => {
+      clearRequestTimers();
+      if (finishTimer) clearTimeout(finishTimer);
+    };
+    sendMessageToContentScript({ command: 'get_video_info', ...(forceRefresh ? { forceRefresh: true } : {}) }, finish);
+  };
+
   useEffect(() => {
     const unsubscribeLocale = subscribeLocaleChange(nextLocale => {
       setLocale(nextLocale);
@@ -197,6 +293,8 @@ const Popup = () => {
 
     // Current tab URL & title for headers and default filename
     chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+      const runtimeError = chrome.runtime.lastError;
+      if (runtimeError) return;
       const activeTab = tabs[0];
       if (activeTab?.url) {
         setCurrentTabUrl(activeTab.url);
@@ -207,48 +305,9 @@ const Popup = () => {
         hasUserEditedFileNameRef.current = false;
         setDefaultFileName(activeTab.title);
       }
-      console.log('🚀 ~ activeTab:', activeTab, activeTab.title);
     });
 
-    sendMessageToContentScript({ command: 'get_video_info' }, function (response) {
-      if (!response) return;
-      if (response.pageTitle) setPageTitle(response.pageTitle);
-      const sortedInfos: VideoInfo[] = Array.isArray(response.videoInfos)
-        ? sortVideoInfosByQualityDesc(response.videoInfos as VideoInfo[])
-        : [];
-      if (sortedInfos.length) setvideoInfos(sortedInfos);
-
-      // Only overwrite default filename when response title matches current tab (avoid wrong title from sidebar/recommended)
-      chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
-        const tabTitle = (tabs[0]?.title || '').trim();
-        const pageTitle = (response.pageTitle || '').trim();
-        const firstVideoTitle = (sortedInfos[0]?.title || '').trim();
-        // Pornhub uses "uploader/title"; Xvideos uses "uploader--title". Compare the title segment to the tab.
-        const titleBasename = (name: string) => {
-          const slashParts = name.replace(/\\/g, '/').split('/').filter(Boolean);
-          const afterSlash = (slashParts[slashParts.length - 1] || name).trim();
-          const dashIdx = afterSlash.indexOf('--');
-          if (dashIdx >= 0) {
-            return afterSlash.slice(dashIdx + 2).trim() || afterSlash;
-          }
-          return afterSlash;
-        };
-        const firstBase = titleBasename(firstVideoTitle);
-
-        const pageMatchesTab = pageTitle && tabTitle && (tabTitle.includes(pageTitle) || pageTitle.includes(tabTitle));
-        const firstMatchesTab = firstBase && tabTitle && (tabTitle.includes(firstBase) || firstBase.includes(tabTitle));
-        const snifferHasUploader = firstVideoTitle.includes('/') || firstVideoTitle.includes('--');
-
-        if (firstVideoTitle && (firstMatchesTab || snifferHasUploader)) {
-          // Prefer uploader/title from site sniffer when it looks like the current video
-          setDefaultFileName(firstVideoTitle);
-        } else if (pageMatchesTab && pageTitle) {
-          setDefaultFileName(pageTitle);
-        } else if (tabTitle) {
-          setDefaultFileName(tabTitle);
-        }
-      });
-    });
+    loadResources();
 
     function fetchVersion() {
       fetch('https://raw.githubusercontent.com/webLiang/Pornhub-Video-Downloader-Plugin-v3/master/package.json')
@@ -317,6 +376,8 @@ const Popup = () => {
 
     // Trigger your effect
     return () => {
+      ++resourceRequestRef.current;
+      resourceCleanupRef.current();
       unsubQueue();
       unsubHistory();
       unsubSettings();
@@ -755,61 +816,117 @@ const Popup = () => {
               </div>
             </div>
           </div>
-          {videoInfos.length > 0 && (
-            <div className="resource-heading">
-              <span>{translate('popupChooseQuality')}</span>
-              <span className="resource-count">{translate('popupQualityCount', String(videoInfos.length))}</span>
-            </div>
-          )}
-          {videoInfos.length === 0 && (
-            <div className="resource-empty" role="status">
-              <p className="resource-empty-title">{translate('popupNoResources')}</p>
-              <p>{translate('popupNoResourcesHint')}</p>
-            </div>
-          )}
-          <ul className="video-resources">
-            {videoInfos?.length > 0 &&
-              videoInfos.map(item => {
-                const blockingTask = findBlockingTaskForUrl(item.videoUrl);
-                const downloadBusy = Boolean(blockingTask);
-                let downloadLabel = translate('popupActionDownload');
-                if (blockingTask) {
-                  if (blockingTask.status === 'downloading') downloadLabel = translate('popupActionDownloading');
-                  else if (blockingTask.status === 'queued') downloadLabel = translate('popupActionQueued');
-                  else if (blockingTask.status === 'paused') downloadLabel = translate('popupActionPaused');
-                }
-                return (
-                  <li key={item.videoUrl} className={`video-resource${downloadBusy ? ' is-busy' : ''}`}>
-                    <div className="video-resource-info">
-                      <span className="video-resource-quality">{item.quality}</span>
-                      <span className="video-resource-format" data-format={item.format}>
-                        {item.format.toUpperCase()}
-                      </span>
-                    </div>
-                    <div className="video-resource-actions">
-                      <button
-                        type="button"
-                        className="resource-download"
-                        aria-label={`${downloadLabel} ${item.quality}`}
-                        disabled={downloadBusy}
-                        title={
-                          downloadBusy ? translate('popupTooltipAlreadyInQueue') : translate('popupTooltipAddToQueue')
-                        }
-                        onClick={onDownload(item)}>
-                        <span className="resource-action-label">{downloadLabel}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="resource-copy"
-                        aria-label={`${translate('popupActionCopy')} ${item.quality}`}
-                        onClick={onCopy(item)}>
-                        <span className="resource-action-label">{translate('popupActionCopy')}</span>
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
+          <section
+            className="resource-discovery"
+            aria-label={translate('popupChooseQuality')}
+            aria-busy={resourceState === 'loading'}>
+            {resourceState === 'loading' && showResourceSkeleton && (
+              <div className="resource-loading" role="status">
+                <p className="resource-loading-title">{translate('popupResourcesLoading')}</p>
+                <p className="resource-loading-hint">
+                  {translate(resourceSlow ? 'popupResourcesSlow' : 'popupResourcesLoadingHint')}
+                </p>
+                <ul className="video-resources resource-skeleton" aria-hidden="true">
+                  {[0, 1].map(row => (
+                    <li className="video-resource" key={row}>
+                      <div className="video-resource-info">
+                        <span className="resource-skeleton-block resource-skeleton-quality" />
+                        <span className="resource-skeleton-block resource-skeleton-format" />
+                      </div>
+                      <div className="video-resource-actions">
+                        <span className="resource-skeleton-block resource-skeleton-action" />
+                        <span className="resource-skeleton-block resource-skeleton-action" />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {resourceState === 'error' && (
+              <div className="resource-empty resource-error" role="alert">
+                <p className="resource-empty-title">{translate('popupResourcesFailed')}</p>
+                <p>
+                  {translate(
+                    resourceError === 'timeout'
+                      ? 'popupResourcesTimeoutHint'
+                      : resourceError === 'unavailable'
+                        ? 'popupResourcesUnavailableHint'
+                        : 'popupResourcesFailedHint',
+                  )}
+                </p>
+                <button type="button" className="resource-rescan" onClick={() => loadResources(true)}>
+                  {translate('popupResourcesRetry')}
+                </button>
+              </div>
+            )}
+            {resourceState === 'ready' && videoInfos.length > 0 && (
+              <div className="resource-heading">
+                <span>{translate('popupChooseQuality')}</span>
+                <div className="resource-heading-actions">
+                  <span className="resource-count">{translate('popupQualityCount', String(videoInfos.length))}</span>
+                  <button
+                    type="button"
+                    className="resource-rescan resource-rescan-inline"
+                    onClick={() => loadResources(true)}>
+                    {translate('popupResourcesRescan')}
+                  </button>
+                </div>
+              </div>
+            )}
+            {resourceState === 'ready' && videoInfos.length === 0 && (
+              <div className="resource-empty" role="status">
+                <p className="resource-empty-title">{translate('popupNoResources')}</p>
+                <p>{translate('popupNoResourcesHint')}</p>
+                <button type="button" className="resource-rescan" onClick={() => loadResources(true)}>
+                  {translate('popupResourcesRescan')}
+                </button>
+              </div>
+            )}
+            <ul className="video-resources">
+              {resourceState === 'ready' &&
+                videoInfos.length > 0 &&
+                videoInfos.map(item => {
+                  const blockingTask = findBlockingTaskForUrl(item.videoUrl);
+                  const downloadBusy = Boolean(blockingTask);
+                  let downloadLabel = translate('popupActionDownload');
+                  if (blockingTask) {
+                    if (blockingTask.status === 'downloading') downloadLabel = translate('popupActionDownloading');
+                    else if (blockingTask.status === 'queued') downloadLabel = translate('popupActionQueued');
+                    else if (blockingTask.status === 'paused') downloadLabel = translate('popupActionPaused');
+                  }
+                  return (
+                    <li key={item.videoUrl} className={`video-resource${downloadBusy ? ' is-busy' : ''}`}>
+                      <div className="video-resource-info">
+                        <span className="video-resource-quality">{item.quality}</span>
+                        <span className="video-resource-format" data-format={item.format}>
+                          {item.format.toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="video-resource-actions">
+                        <button
+                          type="button"
+                          className="resource-download"
+                          aria-label={`${downloadLabel} ${item.quality}`}
+                          disabled={downloadBusy}
+                          title={
+                            downloadBusy ? translate('popupTooltipAlreadyInQueue') : translate('popupTooltipAddToQueue')
+                          }
+                          onClick={onDownload(item)}>
+                          <span className="resource-action-label">{downloadLabel}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="resource-copy"
+                          aria-label={`${translate('popupActionCopy')} ${item.quality}`}
+                          onClick={onCopy(item)}>
+                          <span className="resource-action-label">{translate('popupActionCopy')}</span>
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
         </div>
         {/* Download queue section */}
         {queueTasks.length > 0 && (
@@ -944,16 +1061,30 @@ const Popup = () => {
   );
 };
 
-function sendMessageToContentScript(message, callback) {
-  chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-    // Send message to the active tab
-    // console.log('popup send')
-    chrome.tabs.sendMessage(tabs[0].id, message, function (response) {
-      // console.log(response);
-      if (callback) callback(response);
-      return true;
+function sendMessageToContentScript(
+  message: { command: string; forceRefresh?: boolean },
+  callback: (response?: VideoInfoResponse, error?: ResourceError) => void,
+) {
+  try {
+    chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+      const queryError = chrome.runtime.lastError;
+      const tabId = tabs?.[0]?.id;
+      if (queryError || typeof tabId !== 'number') {
+        callback(undefined, 'unavailable');
+        return;
+      }
+      try {
+        chrome.tabs.sendMessage(tabId, message, response => {
+          const messageError = chrome.runtime.lastError;
+          callback(response, messageError ? 'unavailable' : undefined);
+        });
+      } catch {
+        callback(undefined, 'unavailable');
+      }
     });
-  });
+  } catch {
+    callback(undefined, 'unavailable');
+  }
 }
 
 export default Popup;

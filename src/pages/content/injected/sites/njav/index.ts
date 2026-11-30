@@ -1,0 +1,1 @@
+export { getNjavUrls } from './getUrls';

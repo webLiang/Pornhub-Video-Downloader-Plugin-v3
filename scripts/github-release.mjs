@@ -157,6 +157,20 @@ const THEME_HIGHLIGHTS = {
     ar: 'عاد تشغيل Huangguo على النطاق الدائم والمرايا المتبدلة مثل *.adihsppe.cc. الصفحات التي تنشر العناوين فقط ليست مواقع فيديو.',
     hi: 'Huangguo प्लेबैक स्थायी डोमेन और *.adihsppe.cc जैसे बदलते मिरर पर फिर से काम करता है। केवल पता दिखाने वाले पेज वीडियो साइट नहीं हैं।',
   },
+  av01Njav: {
+    en: 'Added download support for AV01 (av01.media) and NJAV (njav.com). Open a watch page; the download uses the same stream as the on-page player.',
+    zh_CN: '新增 AV01（av01.media）和 NJAV（njav.com）下载支持。打开播放页即可，下载使用页面播放器同一路视频。',
+    es: 'Se añadió descarga para AV01 (av01.media) y NJAV (njav.com). Abre una página de reproducción; la descarga usa el mismo flujo que el reproductor.',
+    ar: 'تمت إضافة دعم التنزيل لـ AV01 ‏(av01.media) وNJAV ‏(njav.com). افتح صفحة المشاهدة؛ يستخدم التنزيل البث نفسه الذي يشغّله المشغّل.',
+    hi: 'AV01 (av01.media) और NJAV (njav.com) के लिए डाउनलोड समर्थन जोड़ा गया। वॉच पेज खोलें; डाउनलोड पेज प्लेयर वाली वही स्ट्रीम इस्तेमाल करता है।',
+  },
+  popupResourceStatus: {
+    en: 'The popup shows loading, slow, and failed states while reading video resources, with Try again and Rescan. If nothing is found, start playback and choose Rescan.',
+    zh_CN: '弹窗在识别视频资源时会显示读取中、网站响应慢和获取失败，并提供「重试」和「重新识别」。没有可下载视频时，先播放再点重新识别。',
+    es: 'El popup indica si está buscando recursos, si el sitio responde despacio o si falló, con Reintentar y Buscar de nuevo. Si no hay vídeo, inicia la reproducción y pulsa Buscar de nuevo.',
+    ar: 'تعرض النافذة حالات القراءة والبطء والفشل أثناء جلب موارد الفيديو، مع إعادة المحاولة وإعادة البحث. إن لم يُعثر على فيديو، ابدأ التشغيل ثم اختر إعادة البحث.',
+    hi: 'पॉपअप वीडियो संसाधन खोजते समय लोडिंग, धीमी साइट और विफल स्थिति दिखाता है, साथ में फिर कोशिश करें और दोबारा खोजें। वीडियो न मिले तो प्लेबैक शुरू करके दोबारा खोजें चुनें।',
+  },
 };
 
 /** Map i18n message keys to release themes (used with locale diffs vs previous tag). */
@@ -177,7 +191,16 @@ const KEY_TO_THEME = {
   popupChooseQuality: 'popupRedesign',
   popupQualityCount: 'popupRedesign',
   popupNoResources: 'popupRedesign',
-  popupNoResourcesHint: 'popupRedesign',
+  popupNoResourcesHint: 'popupResourceStatus',
+  popupResourcesLoading: 'popupResourceStatus',
+  popupResourcesLoadingHint: 'popupResourceStatus',
+  popupResourcesSlow: 'popupResourceStatus',
+  popupResourcesFailed: 'popupResourceStatus',
+  popupResourcesTimeoutHint: 'popupResourceStatus',
+  popupResourcesUnavailableHint: 'popupResourceStatus',
+  popupResourcesFailedHint: 'popupResourceStatus',
+  popupResourcesRetry: 'popupResourceStatus',
+  popupResourcesRescan: 'popupResourceStatus',
   toastSettingsFailed: 'popupRedesign',
   downloadToleranceLabel: 'downloadTolerance',
   downloadToleranceHint: 'downloadTolerance',
@@ -227,6 +250,7 @@ const KEY_PREFIX_TO_THEME = [
   { prefix: 'popupDefaultFolder', theme: 'popupRedesign' },
   { prefix: 'popupChooseQuality', theme: 'popupRedesign' },
   { prefix: 'popupQuality', theme: 'popupRedesign' },
+  { prefix: 'popupResources', theme: 'popupResourceStatus' },
   { prefix: 'popupNoResources', theme: 'popupRedesign' },
   { prefix: 'popupFilename', theme: 'popupRedesign' },
   { prefix: 'queueConcurrency', theme: 'popupRedesign' },
@@ -239,7 +263,6 @@ const KEY_PREFIX_TO_THEME = [
  */
 const FILE_THEME_RULES = [
   { theme: 'taskCardActions', test: /src\/pages\/popup\/components\/DownloadTaskCard/ },
-  { theme: 'popupRedesign', test: /src\/pages\/popup\/Popup\.(tsx|css|test)/ },
   { theme: 'downloadTolerance', test: /downloadSettingsStorage/ },
   { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
 ];
@@ -274,6 +297,8 @@ const COMMIT_THEME_RULES = [
   { theme: 'pornhubChannelName', test: /usernameWrap|getPornhubUploaderName|related.?video|channel name|uploader name/i },
   { theme: 'popupGithubCta', test: /popupSupport|star this repo|report a bug|github.*star|给仓库点/i },
   { theme: 'huangguoPlayback', test: /encrypted playback|rotating domains/i },
+  { theme: 'av01Njav', test: /add AV01 and NJAV downloads/i },
+  { theme: 'popupResourceStatus', test: /popup resource status/i },
   { theme: 'huangdouHuangguo', test: /huangdou|黄豆|黄果|huangguo(?!.*encrypted playback)/i },
 ];
 

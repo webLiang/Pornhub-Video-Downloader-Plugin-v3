@@ -8,7 +8,7 @@
 - **हिन्दी**（वर्तमान）：[README.hi.md](README.hi.md)
 - **العربية**：[README.ar.md](README.ar.md)
 
-Chrome एक्सटेंशन, Pornhub वीडियो डाउनलोड के लिए, और Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, Tangxin Vlog, Rou.video, Huangguo तथा Huangdou से मल्टी-रेज़ोल्यूशन डाउनलोड के लिए।
+Chrome एक्सटेंशन, Pornhub वीडियो डाउनलोड के लिए, और Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo तथा Huangdou से मल्टी-रेज़ोल्यूशन डाउनलोड के लिए।
 
 [मूल प्रोजेक्ट](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) का रखरखाव रुकने और Manifest V2 के डिप्रिकेट होने के बाद यह रिपॉज़िटरी जारी है।
 
@@ -101,12 +101,18 @@ Quetta एक आधिकारिक मल्टी-प्लेटफ़ॉ�
 | RedTube | redtube.com |
 | MissAV | missav.com · missav.ws · missav.live |
 | 123AV | 123av.com |
+| AV01 | av01.media |
+| NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: मौजूदा प्लेयर डोमेन अपने आप पहचानता है और HLS डाउनलोड के लिए उसी के Origin/Referer हेडर इस्तेमाल करता है।
+
+AV01: `/jp/video/{id}/...` जैसा वॉच पेज खोलें। डाउनलोड प्लेयर वाला ही HLS मैनिफेस्ट इस्तेमाल करता है।
+
+NJAV: `/zh/xvideos/{code}` जैसा वॉच पेज खोलें।
 
 Huangdou: https://hdmgdj.com/ से H5 देखने का लिंक खोलें, एपिसोड चलाएँ और फिर एक्सटेंशन खोलें। पता सूची वाले पृष्ठ पर वीडियो नहीं है।
 

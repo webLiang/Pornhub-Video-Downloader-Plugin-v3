@@ -13,4 +13,4 @@ export interface SiteVideoInfo {
   fallbackUrls?: string[];
 }
 
-export type SiteGetUrls = () => Promise<SiteVideoInfo[]>;
+export type SiteGetUrls = (options?: { forceRefresh?: boolean }) => Promise<SiteVideoInfo[]>;

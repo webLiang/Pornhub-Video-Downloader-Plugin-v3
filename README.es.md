@@ -8,7 +8,7 @@
 - **हिन्दी**：[README.hi.md](README.hi.md)
 - **العربية**：[README.ar.md](README.ar.md)
 
-Extensión de Chrome para descargar videos de Pornhub, y también en múltiples resoluciones desde Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, Tangxin Vlog, Rou.video, Huangguo y Huangdou.
+Extensión de Chrome para descargar videos de Pornhub, y también en múltiples resoluciones desde Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo y Huangdou.
 
 Este repositorio continúa después de que el [proyecto original](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) dejó de mantenerse y Manifest V2 quedó obsoleto.
 
@@ -101,12 +101,18 @@ Se pueden descargar los videos de los sitios de abajo. También se incluyen los 
 | RedTube | redtube.com |
 | MissAV | missav.com · missav.ws · missav.live |
 | 123AV | 123av.com |
+| AV01 | av01.media |
+| NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: detecta el dominio actual del reproductor y usa sus cabeceras Origin/Referer para descargar HLS.
+
+AV01: abre una página de reproducción como `/jp/video/{id}/...`. La descarga usa el mismo manifiesto HLS del reproductor.
+
+NJAV: abre una página de reproducción como `/zh/xvideos/{code}`.
 
 Huangdou: abre una ruta H5 desde https://hdmgdj.com/, reproduce el episodio y abre la extensión. La página de direcciones no contiene vídeos.
 

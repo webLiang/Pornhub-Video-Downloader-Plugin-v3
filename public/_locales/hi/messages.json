@@ -407,13 +407,49 @@
     "description": "popupQualityCount",
     "message": "$1 उपलब्ध"
   },
+  "popupResourcesLoading": {
+    "description": "popupResourcesLoading",
+    "message": "वीडियो संसाधन खोजे जा रहे हैं…"
+  },
+  "popupResourcesLoadingHint": {
+    "description": "popupResourcesLoadingHint",
+    "message": "उपलब्ध गुणवत्ता विकल्प देखे जा रहे हैं।"
+  },
+  "popupResourcesSlow": {
+    "description": "popupResourcesSlow",
+    "message": "वेबसाइट धीमी है। संसाधनों की खोज जारी है…"
+  },
+  "popupResourcesFailed": {
+    "description": "popupResourcesFailed",
+    "message": "वीडियो संसाधन नहीं मिल सके"
+  },
+  "popupResourcesTimeoutHint": {
+    "description": "popupResourcesTimeoutHint",
+    "message": "वेबसाइट ने समय पर जवाब नहीं दिया। फिर से कोशिश करें।"
+  },
+  "popupResourcesUnavailableHint": {
+    "description": "popupResourcesUnavailableHint",
+    "message": "वीडियो पेज रीफ़्रेश करें, फिर कोशिश करें।"
+  },
+  "popupResourcesFailedHint": {
+    "description": "popupResourcesFailedHint",
+    "message": "संसाधन अनुरोध विफल रहा। फिर से कोशिश करें।"
+  },
+  "popupResourcesRetry": {
+    "description": "popupResourcesRetry",
+    "message": "फिर कोशिश करें"
+  },
+  "popupResourcesRescan": {
+    "description": "popupResourcesRescan",
+    "message": "दोबारा खोजें"
+  },
   "popupNoResources": {
     "description": "popupNoResources",
     "message": "डाउनलोड योग्य वीडियो नहीं मिला"
   },
   "popupNoResourcesHint": {
     "description": "popupNoResourcesHint",
-    "message": "समर्थित वीडियो पेज पर प्लेबैक शुरू करें, फिर एक्सटेंशन दोबारा खोलें।"
+    "message": "समर्थित वीडियो पेज पर प्लेबैक शुरू करें, फिर दोबारा खोजें चुनें।"
   }
 }
 
