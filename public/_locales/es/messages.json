@@ -407,13 +407,49 @@
     "description": "popupQualityCount",
     "message": "$1 disponibles"
   },
+  "popupResourcesLoading": {
+    "description": "popupResourcesLoading",
+    "message": "Buscando recursos de vídeo…"
+  },
+  "popupResourcesLoadingHint": {
+    "description": "popupResourcesLoadingHint",
+    "message": "Comprobando las calidades disponibles."
+  },
+  "popupResourcesSlow": {
+    "description": "popupResourcesSlow",
+    "message": "El sitio responde despacio. Seguimos buscando…"
+  },
+  "popupResourcesFailed": {
+    "description": "popupResourcesFailed",
+    "message": "No se pudieron obtener los recursos"
+  },
+  "popupResourcesTimeoutHint": {
+    "description": "popupResourcesTimeoutHint",
+    "message": "El sitio no respondió a tiempo. Inténtalo de nuevo."
+  },
+  "popupResourcesUnavailableHint": {
+    "description": "popupResourcesUnavailableHint",
+    "message": "Actualiza la página del vídeo e inténtalo de nuevo."
+  },
+  "popupResourcesFailedHint": {
+    "description": "popupResourcesFailedHint",
+    "message": "La solicitud falló. Inténtalo de nuevo."
+  },
+  "popupResourcesRetry": {
+    "description": "popupResourcesRetry",
+    "message": "Reintentar"
+  },
+  "popupResourcesRescan": {
+    "description": "popupResourcesRescan",
+    "message": "Buscar de nuevo"
+  },
   "popupNoResources": {
     "description": "popupNoResources",
     "message": "No se encontró ningún video descargable"
   },
   "popupNoResourcesHint": {
     "description": "popupNoResourcesHint",
-    "message": "Reproduce un video en una página compatible y vuelve a abrir la extensión."
+    "message": "Inicia la reproducción en una página compatible y pulsa Buscar de nuevo."
   }
 }
 

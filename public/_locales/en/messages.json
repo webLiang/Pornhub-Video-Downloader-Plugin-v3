@@ -407,12 +407,48 @@
     "description": "popupQualityCount",
     "message": "$1 available"
   },
+  "popupResourcesLoading": {
+    "description": "popupResourcesLoading",
+    "message": "Reading video resources…"
+  },
+  "popupResourcesLoadingHint": {
+    "description": "popupResourcesLoadingHint",
+    "message": "Checking available qualities."
+  },
+  "popupResourcesSlow": {
+    "description": "popupResourcesSlow",
+    "message": "The website is responding slowly. Still checking…"
+  },
+  "popupResourcesFailed": {
+    "description": "popupResourcesFailed",
+    "message": "Could not read video resources"
+  },
+  "popupResourcesTimeoutHint": {
+    "description": "popupResourcesTimeoutHint",
+    "message": "The website did not respond in time. Please try again."
+  },
+  "popupResourcesUnavailableHint": {
+    "description": "popupResourcesUnavailableHint",
+    "message": "Refresh the video page, then try again."
+  },
+  "popupResourcesFailedHint": {
+    "description": "popupResourcesFailedHint",
+    "message": "The resource request failed. Please try again."
+  },
+  "popupResourcesRetry": {
+    "description": "popupResourcesRetry",
+    "message": "Try again"
+  },
+  "popupResourcesRescan": {
+    "description": "popupResourcesRescan",
+    "message": "Rescan"
+  },
   "popupNoResources": {
     "description": "popupNoResources",
     "message": "No downloadable video found"
   },
   "popupNoResourcesHint": {
     "description": "popupNoResourcesHint",
-    "message": "Start playback on a supported video page, then reopen the extension."
+    "message": "Start playback on a supported video page, then choose Rescan."
   }
 }

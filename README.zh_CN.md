@@ -99,12 +99,18 @@ Quetta 同时提供一款官方的多平台视频下载插件，支持 **YouTube
 | RedTube | redtube.com |
 | MissAV | missav.com · missav.ws · missav.live |
 | 123AV | 123av.com |
+| AV01 | av01.media |
+| NJAV | njav.com |
 | 糖心 Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | 黄果短剧 | huangguoai.com · huangguoai.io · adihsppe.cc |
 | 黄豆魔改短剧 H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV：自动识别播放页当前使用的播放器域名，HLS 下载使用对应的 Origin/Referer 请求头。
+
+AV01：打开播放页（例如 `/jp/video/{id}/...`）。下载使用页面播放器同一份 HLS 清单。
+
+NJAV：打开播放页（例如 `/zh/xvideos/{code}`）。
 
 黄豆：从 https://hdmgdj.com/ 进入「在线 H5 观看」线路，开始播放当前集后打开插件。地址发布页本身没有可下载的视频。
 

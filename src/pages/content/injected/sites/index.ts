@@ -1,5 +1,7 @@
 import type { SiteGetUrls } from './types';
 import { getAv123Urls } from './av123';
+import { getAv01Urls } from './av01';
+import { getNjavUrls } from './njav';
 import { getMissavUrls } from './missav';
 import { getTangxinVlogUrls } from './tangxinvlog';
 import { getRouvideoUrls } from './rouvideo';
@@ -33,5 +35,11 @@ export const siteHostGetUrls: Record<string, { getUrls: SiteGetUrls }> = {
   },
   '123av.com': {
     getUrls: getAv123Urls,
+  },
+  'av01.media': {
+    getUrls: getAv01Urls,
+  },
+  'njav.com': {
+    getUrls: getNjavUrls,
   },
 };

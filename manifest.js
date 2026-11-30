@@ -48,10 +48,16 @@ const manifest = {
   content_scripts: [
     {
       run_at: 'document_start',
-      matches: ['http://*/*', 'https://*/*', '<all_urls>'],
+      matches: ['http://*/*', 'https://*/*'],
       js: ['src/pages/contentInjected/index.js'],
-      // KEY for cache invalidation
-      css: ['assets/css/contentStyle<KEY>.chunk.css'],
+    },
+    {
+      // Player-frame fetch. Extension service-worker fetches are rejected by helvid.
+      matches: ['https://upload18.to/*', 'https://*.upload18.to/*', 'https://helvid.com/*', 'https://*.helvid.com/*'],
+      js: ['src/pages/u18Fetch/index.js'],
+      run_at: 'document_start',
+      all_frames: true,
+      world: 'MAIN',
     },
     {
       run_at: 'document_start',

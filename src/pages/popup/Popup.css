@@ -247,6 +247,104 @@ body {
   font-weight: 600;
 }
 
+.resource-discovery[aria-busy='true'] {
+  min-height: 120px;
+}
+
+.resource-loading {
+  padding-top: 12px;
+  text-align: left;
+}
+
+.resource-loading-title {
+  margin: 0 2px 4px;
+  color: var(--queue-brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.resource-loading-hint {
+  margin: 0 2px 8px;
+  color: var(--queue-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.resource-skeleton-block {
+  display: block;
+  border-radius: 4px;
+  background: var(--queue-border);
+  animation: resource-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.resource-skeleton-quality {
+  width: 52px;
+  height: 16px;
+}
+
+.resource-skeleton-format {
+  width: 44px;
+  height: 20px;
+}
+
+.resource-skeleton-action {
+  width: 88px;
+  height: 30px;
+  background: var(--queue-brand-soft);
+}
+
+@keyframes resource-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.resource-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resource-rescan {
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--queue-border);
+  border-radius: 4px;
+  background: var(--queue-brand-soft);
+  color: var(--queue-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resource-rescan:hover {
+  border-color: var(--queue-brand);
+}
+
+.resource-rescan:focus-visible {
+  outline: 2px solid var(--queue-focus);
+  outline-offset: 2px;
+}
+
+.resource-rescan-inline {
+  min-height: 24px;
+  margin: 0;
+  padding: 2px 6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.resource-error .resource-empty-title {
+  color: var(--queue-danger);
+}
+
 .video-resources {
   display: flex;
   flex-direction: column;
@@ -1611,6 +1709,10 @@ dialog {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .resource-skeleton-block {
+    animation: none;
+  }
+
   .task-card *,
   .queue-header *,
   .tolerance-setting-row *,

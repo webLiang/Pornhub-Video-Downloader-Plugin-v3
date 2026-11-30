@@ -57,6 +57,7 @@ const fixture = vi.hoisted(() => {
       }),
     },
     sendMessage: vi.fn(async () => ({ success: true })),
+    tabMessage: vi.fn(),
   };
 });
 
@@ -81,8 +82,7 @@ beforeEach(() => {
     tabs: {
       query: (_query: unknown, callback: (tabs: unknown[]) => void) =>
         callback([{ id: 1, title: 'Test video', url: 'https://example.test/watch' }]),
-      sendMessage: (_id: unknown, _message: unknown, callback: (data: unknown) => void) =>
-        callback({ videoInfos: fixture.videoInfos }),
+      sendMessage: fixture.tabMessage,
     },
   });
   vi.stubGlobal(
@@ -90,12 +90,18 @@ beforeEach(() => {
     vi.fn(async () => ({ json: async () => ({ version: '1.6.1' }) })),
   );
   fixture.sendMessage.mockReset().mockResolvedValue({ success: true });
+  fixture.tabMessage
+    .mockReset()
+    .mockImplementation((_id: number, _message: unknown, callback: (data: unknown) => void) =>
+      callback({ videoInfos: fixture.videoInfos }),
+    );
   fixture.settings.setDownloadSubdir.mockClear();
   fixture.settings.setMaxMissingPercent.mockClear();
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -202,5 +208,169 @@ describe('popup recovery integration', () => {
         }),
       ),
     );
+  });
+});
+
+describe('popup resource discovery', () => {
+  const video = {
+    videoUrl: 'https://media.example.test/live.m3u8',
+    quality: '720p',
+    format: 'm3u8' as const,
+    title: 'Test video',
+  };
+
+  it('shows a delayed skeleton instead of an empty result while the resource request is pending', async () => {
+    const { default: Popup } = await import('./Popup');
+    vi.useFakeTimers();
+    let respond!: (data: unknown) => void;
+    fixture.tabMessage.mockImplementation((_id, _message, callback) => {
+      respond = callback;
+    });
+    const view = render(<Popup />);
+    expect(view.queryByText('No video resources found')).toBeNull();
+    expect(view.container.querySelector('.resource-empty')).toBeNull();
+    expect(view.container.querySelector('.resource-skeleton')).toBeNull();
+    expect(view.container.querySelector('.resource-discovery')?.getAttribute('aria-busy')).toBe('true');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(view.getByText('Reading video resources…')).toBeTruthy();
+    expect(view.container.querySelectorAll('.resource-skeleton .video-resource')).toHaveLength(2);
+    expect(view.getByRole('button', { name: 'Save downloaded part' })).toBeTruthy();
+    await act(async () => {
+      respond({ videoInfos: [video] });
+    });
+    expect(view.queryByRole('button', { name: 'Download 720p' })).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(view.getByRole('button', { name: 'Download 720p' })).toBeTruthy();
+    expect(view.container.querySelector('.resource-skeleton')).toBeNull();
+    expect(view.container.querySelector('.resource-discovery')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('skips the skeleton for a fast response and offers an explicit refresh after success', async () => {
+    const { default: Popup } = await import('./Popup');
+    fixture.videoInfos = [video];
+    const view = render(<Popup />);
+    await waitFor(() => view.getByRole('button', { name: 'Download 720p' }));
+    expect(view.container.querySelector('.resource-skeleton')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Rescan' }));
+    expect(fixture.tabMessage).toHaveBeenLastCalledWith(
+      1,
+      { command: 'get_video_info', forceRefresh: true },
+      expect.any(Function),
+    );
+  });
+
+  it('explains a slow request, times out, and ignores late replies after a successful retry', async () => {
+    const { default: Popup } = await import('./Popup');
+    vi.useFakeTimers();
+    const replies: Array<(data: unknown) => void> = [];
+    fixture.tabMessage.mockImplementation((_id, _message, callback) => {
+      replies.push(callback);
+    });
+    const view = render(<Popup />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(view.getByText('The website is responding slowly. Still checking…')).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(25000);
+    });
+    expect(view.getByText('The website did not respond in time. Please try again.')).toBeTruthy();
+    await act(async () => {
+      replies[0]({ videoInfos: [video] });
+    });
+    expect(view.queryByRole('button', { name: 'Download 720p' })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    expect(fixture.tabMessage).toHaveBeenLastCalledWith(
+      1,
+      { command: 'get_video_info', forceRefresh: true },
+      expect.any(Function),
+    );
+    await act(async () => {
+      replies[1]({ videoInfos: [video] });
+    });
+    expect(view.getByRole('button', { name: 'Download 720p' })).toBeTruthy();
+    await act(async () => {
+      replies[0]({ error: 'old request failed' });
+    });
+    expect(view.getByRole('button', { name: 'Download 720p' })).toBeTruthy();
+    expect(view.queryByText('Could not read video resources')).toBeNull();
+  });
+
+  it('distinguishes failed requests from a completed empty result and allows rescan', async () => {
+    const { default: Popup } = await import('./Popup');
+    fixture.tabMessage.mockImplementationOnce((_id, _message, callback) => callback({ error: 'site API unavailable' }));
+    const view = render(<Popup />);
+    await waitFor(() => view.getByText('Could not read video resources'));
+    expect(view.queryByText('site API unavailable')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => view.getByRole('button', { name: 'Rescan' }));
+    expect(view.queryByText('Could not read video resources')).toBeNull();
+    expect(view.container.querySelector('.resource-empty')).toBeTruthy();
+    fixture.videoInfos = [video];
+    fireEvent.click(view.getByRole('button', { name: 'Rescan' }));
+    await waitFor(() => view.getByRole('button', { name: 'Download 720p' }));
+  });
+
+  it('recovers from a missing content script without leaving loading active', async () => {
+    const { default: Popup } = await import('./Popup');
+    fixture.tabMessage.mockImplementation((_id, _message, callback) => {
+      Object.assign(chrome.runtime, { lastError: { message: 'Receiving end does not exist.' } });
+      callback(undefined);
+      delete chrome.runtime.lastError;
+    });
+    const view = render(<Popup />);
+    await waitFor(() => view.getByText('Refresh the video page, then try again.'));
+    expect(view.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(view.container.querySelector('.resource-discovery')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('handles a missing active tab without throwing or trying to message it', async () => {
+    const { default: Popup } = await import('./Popup');
+    chrome.tabs.query = ((_query: unknown, callback: (tabs: unknown[]) => void) =>
+      callback([])) as typeof chrome.tabs.query;
+    const view = render(<Popup />);
+    await waitFor(() => view.getByText('Refresh the video page, then try again.'));
+    expect(fixture.tabMessage).not.toHaveBeenCalled();
+  });
+
+  it('reports an asynchronous tab query failure immediately when Chrome omits the tabs argument', async () => {
+    const { default: Popup } = await import('./Popup');
+    vi.useFakeTimers();
+    const queryCallbacks: Array<(tabs: chrome.tabs.Tab[]) => void> = [];
+    chrome.tabs.query = ((_query: unknown, callback: (tabs: chrome.tabs.Tab[]) => void) => {
+      queryCallbacks.push(callback);
+    }) as typeof chrome.tabs.query;
+    const view = render(<Popup />);
+    await act(async () => {
+      Object.assign(chrome.runtime, { lastError: { message: 'No window with the requested ID.' } });
+      for (const callback of queryCallbacks) callback(undefined as unknown as chrome.tabs.Tab[]);
+      delete chrome.runtime.lastError;
+    });
+    expect(view.getByText('Refresh the video page, then try again.')).toBeTruthy();
+    expect(view.container.querySelector('.resource-discovery')?.getAttribute('aria-busy')).toBe('false');
+    expect(fixture.tabMessage).not.toHaveBeenCalled();
+  });
+
+  it('cleans up pending lookup timers and ignores a response after the popup closes', async () => {
+    const { default: Popup } = await import('./Popup');
+    vi.useFakeTimers();
+    let respond!: (data: unknown) => void;
+    fixture.tabMessage.mockImplementation((_id, _message, callback) => {
+      respond = callback;
+    });
+    const query = vi.spyOn(chrome.tabs, 'query');
+    const view = render(<Popup />);
+    view.unmount();
+    const queryCount = query.mock.calls.length;
+    await act(async () => {
+      respond({ videoInfos: [video] });
+      await vi.advanceTimersByTimeAsync(31000);
+    });
+    expect(query).toHaveBeenCalledTimes(queryCount);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

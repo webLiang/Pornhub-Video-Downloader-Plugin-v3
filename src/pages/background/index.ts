@@ -2,6 +2,7 @@
 import reloadOnUpdate from 'virtual:reload-on-update-in-background-script';
 import 'webextension-polyfill';
 import M3U8Downloader from './utils/dist/m3u8-downloader-core.obf';
+import { unwrapU18PlaylistBytes } from './utils/video-download-core/u18Envelope';
 import MP4Downloader from './utils/dist/mp4-downloader.obf';
 import {
   detectOpfsContainer,
@@ -28,12 +29,6 @@ import {
   setPendingBlobFilename,
 } from '@src/shared/utils/downloadFilenameFix';
 reloadOnUpdate('pages/background');
-
-/**
- * Extension reloading is necessary because the browser automatically caches the css.
- * If you do not use the css of the content script, please delete it.
- */
-// reloadOnUpdate('pages/content/style.scss');
 
 console.log('background loaded');
 
@@ -209,7 +204,7 @@ const EXT_FETCH_DNR_HEADERS = /^(origin|referer)$/i;
  * Only http(s) is allowed. Origin/Referer are applied via declarativeNetRequest.
  */
 function handleExtFetchText(
-  message: { url?: string; headers?: Record<string, string> },
+  message: { url?: string; headers?: Record<string, string>; credentials?: string; timeoutMs?: number },
   sendResponse: (response: unknown) => void,
 ): void {
   const url = typeof message.url === 'string' ? message.url.trim() : '';
@@ -236,7 +231,11 @@ function handleExtFetchText(
   }
 
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), EXT_FETCH_TIMEOUT_MS);
+  const timeoutMs =
+    typeof message.timeoutMs === 'number' && Number.isFinite(message.timeoutMs)
+      ? Math.max(1000, Math.min(EXT_FETCH_TIMEOUT_MS, message.timeoutMs))
+      : EXT_FETCH_TIMEOUT_MS;
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
   const ruleId = dnrHeaders.length ? Math.ceil(Math.random() * 1e8) : 0;
 
   void (async () => {
@@ -256,9 +255,15 @@ function handleExtFetchText(
           ],
         });
       }
-      const response = await fetch(url, { headers, signal: abort.signal });
-      const text = await response.text();
-      sendResponse({ ok: response.ok, status: response.status, text });
+      const response = await fetch(url, {
+        headers,
+        signal: abort.signal,
+        // Include site cookies only when the content script asks (player hops).
+        ...(message.credentials === 'include' ? { credentials: 'include' as const } : {}),
+      });
+      const bytes = unwrapU18PlaylistBytes(await response.arrayBuffer(), response.url || url);
+      const text = new TextDecoder().decode(bytes);
+      sendResponse({ ok: response.ok, status: response.status, text, url: response.url });
     } catch (error) {
       sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) });
     } finally {

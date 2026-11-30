@@ -2,7 +2,7 @@ import type {} from 'vitest/config';
 import { defineConfig } from 'vite';
 import { preact } from '@preact/preset-vite';
 import path, { resolve } from 'path';
-import { getCacheInvalidationKey, getPlugins } from './utils/vite';
+import { getPlugins } from './utils/vite';
 
 const rootDir = resolve(__dirname);
 const srcDir = resolve(rootDir, 'src');
@@ -73,9 +73,9 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         contentInjected: resolve(pagesDir, 'content', 'injected', 'index.ts'),
+        u18Fetch: resolve(pagesDir, 'content', 'u18Fetch', 'index.ts'),
         injectedMain: resolve(pagesDir, 'content', 'injectedMain', 'index.ts'),
         background: resolve(pagesDir, 'background', 'index.ts'),
-        contentStyle: resolve(pagesDir, 'content', 'style.scss'),
         popup: resolve(pagesDir, 'popup', 'index.html'),
         offscreen: resolve(pagesDir, 'offscreen', 'index.html'),
       },
@@ -85,8 +85,7 @@ export default defineConfig({
         assetFileNames: assetInfo => {
           const name = assetInfo.names?.[0] ?? assetInfo.name;
           const { name: baseName } = path.parse(name ?? '');
-          const assetFileName = baseName === 'contentStyle' ? `${baseName}${getCacheInvalidationKey()}` : baseName;
-          return `assets/[ext]/${assetFileName}.chunk.[ext]`;
+          return `assets/[ext]/${baseName}.chunk.[ext]`;
         },
       },
     },

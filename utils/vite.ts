@@ -11,27 +11,12 @@ import bundleMainWorldScript from './plugins/bundle-main-world-script';
 
 /** Register build plugins shared by production and watch builds. */
 export const getPlugins = (isDev: boolean): PluginOption[] => [
-  makeManifest({ getCacheInvalidationKey }),
+  makeManifest(),
   customDynamicImport(),
   // Content scripts are classic scripts — strip Vite 8 preload import.meta usage
   fixContentImportMeta(),
   bundleMainWorldScript(),
   // You can toggle enable HMR in background script or view
   addHmr({ background: true, view: true, isDev }),
-  isDev && watchRebuild({ afterWriteBundle: regenerateCacheInvalidationKey }),
+  isDev && watchRebuild(),
 ];
-
-const cacheInvalidationKeyRef = { current: generateKey() };
-
-export function getCacheInvalidationKey() {
-  return cacheInvalidationKeyRef.current;
-}
-
-function regenerateCacheInvalidationKey() {
-  cacheInvalidationKeyRef.current = generateKey();
-  return cacheInvalidationKeyRef;
-}
-
-function generateKey(): string {
-  return `${Date.now().toFixed()}`;
-}

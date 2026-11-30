@@ -407,13 +407,49 @@
     "description": "popupQualityCount",
     "message": "$1 个可选"
   },
+  "popupResourcesLoading": {
+    "description": "popupResourcesLoading",
+    "message": "正在识别视频资源…"
+  },
+  "popupResourcesLoadingHint": {
+    "description": "popupResourcesLoadingHint",
+    "message": "正在获取可下载的清晰度。"
+  },
+  "popupResourcesSlow": {
+    "description": "popupResourcesSlow",
+    "message": "网站响应较慢，仍在获取资源，请稍候…"
+  },
+  "popupResourcesFailed": {
+    "description": "popupResourcesFailed",
+    "message": "视频资源获取失败"
+  },
+  "popupResourcesTimeoutHint": {
+    "description": "popupResourcesTimeoutHint",
+    "message": "网站暂未响应，请重试。"
+  },
+  "popupResourcesUnavailableHint": {
+    "description": "popupResourcesUnavailableHint",
+    "message": "请刷新视频页面后重试。"
+  },
+  "popupResourcesFailedHint": {
+    "description": "popupResourcesFailedHint",
+    "message": "资源请求未成功，请重试。"
+  },
+  "popupResourcesRetry": {
+    "description": "popupResourcesRetry",
+    "message": "重试"
+  },
+  "popupResourcesRescan": {
+    "description": "popupResourcesRescan",
+    "message": "重新识别"
+  },
   "popupNoResources": {
     "description": "popupNoResources",
     "message": "未发现可下载的视频"
   },
   "popupNoResourcesHint": {
     "description": "popupNoResourcesHint",
-    "message": "在支持的视频页面开始播放，然后重新打开插件。"
+    "message": "在支持的视频页面开始播放，然后点击「重新识别」。"
   }
 }
 

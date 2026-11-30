@@ -4,8 +4,15 @@ import { curTopDomain } from '@src/shared/utils';
 import refreshOnUpdate from 'virtual:reload-on-update-in-view';
 
 refreshOnUpdate('pages/content/injected/toggleTheme');
-// cache
-hostMapGetUrls[curTopDomain]?.getUrls();
+// Warm the resource cache without leaking a failed network request as an
+// unhandled rejection. Opening the popup can retry and report the error.
+void (async () => {
+  try {
+    await hostMapGetUrls[curTopDomain]?.getUrls();
+  } catch (error) {
+    console.warn('[content] resource preload failed', error);
+  }
+})();
 
 async function handleMessage() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -18,16 +25,103 @@ async function handleMessage() {
     // and popup → background download-queue-* messages never get sendResponse.
     if (message.command === 'get_video_info') {
       void (async function () {
-        const videoUrls = await hostMapGetUrls[curTopDomain]?.getUrls();
         const pageTitle = document.title || '';
-        sendResponse({
-          pageTitle,
-          videoInfos: videoUrls || [],
-        });
+        try {
+          const videoUrls = await hostMapGetUrls[curTopDomain]?.getUrls({
+            forceRefresh: message.forceRefresh === true,
+          });
+          sendResponse({ pageTitle, videoInfos: videoUrls || [] });
+        } catch (error) {
+          console.warn('[content] resource fetch failed', error);
+          sendResponse({ pageTitle, videoInfos: [], error: 'resource-fetch-failed' });
+        }
       })();
       return true;
     }
     return false;
+  });
+
+  // Helvid rejects extension-origin fetches. chrome.tabs.sendMessage only hits the top frame,
+  // so this frame forwards the URL into the upload18 player iframe.
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (sender.id != chrome.runtime.id || message?.type !== 'u18-fetch' || typeof message.url !== 'string') {
+      return false;
+    }
+    void requestUpload18Fetch(message.url).then(result => {
+      sendResponse(result);
+    });
+    return true;
+  });
+}
+
+const U18_BRIDGE = 'pornhub-vd-u18';
+
+function getHttpsSiteOrigin(url: string, domain: string): string | null {
+  try {
+    const { protocol, hostname, origin } = new URL(url);
+    const sameSite = hostname === domain || hostname.endsWith('.' + domain);
+    return protocol === 'https:' && sameSite ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Player documents that can XHR helvid: this frame, or an upload18 iframe inside it. */
+function collectUpload18Windows(root: ParentNode, found: Map<Window, string>): void {
+  root.querySelectorAll('iframe').forEach(frame => {
+    const origin = getHttpsSiteOrigin(frame.src, 'upload18.to');
+    if (origin && frame.contentWindow) found.set(frame.contentWindow, origin);
+    try {
+      if (frame.contentDocument) collectUpload18Windows(frame.contentDocument, found);
+    } catch (error) {
+      console.warn('[njav] nested player frame is not readable', error);
+    }
+  });
+}
+
+/**
+ * Fetch via the player frame and return the bridge payload.
+ * Missing frames fail immediately so the downloader can retry until the iframe loads.
+ */
+function requestUpload18Fetch(url: string): Promise<{ ok: boolean; status?: number; data?: string; error?: string }> {
+  const targets = new Map<Window, string>();
+  const currentOrigin = getHttpsSiteOrigin(location.href, 'upload18.to');
+  if (currentOrigin) targets.set(window, currentOrigin);
+  if (getHttpsSiteOrigin(location.href, 'njav.com')) collectUpload18Windows(document, targets);
+  if (!targets.size) return Promise.resolve({ ok: false, error: 'no player frame' });
+
+  const id = crypto.randomUUID();
+  return new Promise(resolve => {
+    const timer = window.setTimeout(() => {
+      window.removeEventListener('message', onResult);
+      resolve({ ok: false, error: 'player fetch timeout' });
+    }, 6000);
+    const onResult = (event: MessageEvent) => {
+      if (!event.source || targets.get(event.source as Window) !== event.origin) return;
+      const data = event.data as {
+        source?: string;
+        type?: string;
+        id?: string;
+        ok?: boolean;
+        status?: number;
+        data?: string;
+        error?: string;
+      };
+      if (
+        data?.source !== U18_BRIDGE ||
+        data.type !== 'fetch-result' ||
+        data.id !== id ||
+        typeof data.ok !== 'boolean'
+      ) {
+        return;
+      }
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onResult);
+      resolve({ ok: data.ok, status: data.status, data: data.data, error: data.error });
+    };
+    window.addEventListener('message', onResult);
+    const payload = { source: U18_BRIDGE, type: 'fetch', id, url };
+    for (const [target, origin] of targets) target.postMessage(payload, origin);
   });
 }
 

@@ -8,7 +8,7 @@
 - **हिन्दी**：[README.hi.md](README.hi.md)
 - **العربية**（الحالي）：[README.ar.md](README.ar.md)
 
-إضافة Chrome لتنزيل فيديو Pornhub، والتنزيل بدقات متعددة من Xvideos وXNXX وxHamster وRedTube وMissAV و123AV وTangxin Vlog وRou.video وHuangguo وHuangdou.
+إضافة Chrome لتنزيل فيديو Pornhub، والتنزيل بدقات متعددة من Xvideos وXNXX وxHamster وRedTube وMissAV و123AV وAV01 وNJAV وTangxin Vlog وRou.video وHuangguo وHuangdou.
 
 يستمر هذا المستودع بعد توقف صيانة [المشروع الأصلي](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) وإيقاف Manifest V2.
 
@@ -101,12 +101,18 @@
 | RedTube | redtube.com |
 | MissAV | missav.com · missav.ws · missav.live |
 | 123AV | 123av.com |
+| AV01 | av01.media |
+| NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: يتعرف تلقائيًا على نطاق المشغّل الحالي ويستخدم ترويسات Origin/Referer الخاصة به لتنزيل HLS.
+
+AV01: افتح صفحة مشاهدة مثل `/jp/video/{id}/...`. يستخدم التنزيل نفس قائمة HLS الخاصة بالمشغّل.
+
+NJAV: افتح صفحة مشاهدة مثل `/zh/xvideos/{code}`.
 
 Huangdou: افتح أحد روابط المشاهدة H5 من https://hdmgdj.com/ وشغّل الحلقة ثم افتح الإضافة. صفحة العناوين نفسها لا تحتوي على فيديو.
 
