@@ -5,7 +5,9 @@ import { variantsToSiteVideos, withVariantFallbacks } from '../shared/hlsMaster'
 import {
   buildSurritQualityUrls,
   extractPackedQualityLabels,
+  extractPackedSurritMediaUrls,
   extractSurritPlaylistFromPackedHtml,
+  surritOriginFromPlaylistUrl,
   uuidFromSurritPlaylistUrl,
 } from './extractPacked';
 
@@ -18,7 +20,8 @@ export function buildMissavFileName(): string {
 
 /**
  * Expand a surrit master playlist into quality rows.
- * Falls back to packed 1080p/720p media URLs when the CDN fetch fails.
+ * Falls back to the packer's own media URLs when the CDN fetch fails, so a recent
+ * subdomain host is not rewritten back to the apex bucket.
  */
 export async function resolveMissavVideosFromHtml(html: string, title: string): Promise<SiteVideoInfo[]> {
   const masterUrl = extractSurritPlaylistFromPackedHtml(html);
@@ -32,11 +35,23 @@ export async function resolveMissavVideosFromHtml(html: string, title: string): 
     console.warn('[missav] master playlist fetch failed, using packed qualities', error);
   }
 
+  const packedMedia = extractPackedSurritMediaUrls(html);
+  if (packedMedia.length) {
+    return withVariantFallbacks(
+      packedMedia.map(item => ({
+        quality: item.quality,
+        videoUrl: item.url,
+        format: 'm3u8' as const,
+        title,
+      })),
+    );
+  }
+
   const uuid = uuidFromSurritPlaylistUrl(masterUrl);
   const qualities = extractPackedQualityLabels(html);
   if (uuid && qualities.length) {
     return withVariantFallbacks(
-      buildSurritQualityUrls(uuid, qualities).map((videoUrl, index) => ({
+      buildSurritQualityUrls(uuid, qualities, surritOriginFromPlaylistUrl(masterUrl)).map((videoUrl, index) => ({
         quality: qualities[index],
         videoUrl,
         format: 'm3u8' as const,

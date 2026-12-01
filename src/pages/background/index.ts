@@ -932,7 +932,7 @@ async function startM3u8Task(task: DownloadTask) {
   const isCurrentRunner = () =>
     activeRunners.get(task.id)?.instance === downloader || pausedRunners.get(task.id)?.instance === downloader;
   const downloader = new M3U8Downloader({
-    maxConcurrent: /^https:\/\/surrit\.com\//i.test(task.url) ? 4 : 10,
+    maxConcurrent: /^https:\/\/(?:[a-z0-9-]+\.)?surrit\.com\//i.test(task.url) ? 4 : 10,
     retryInterval: 2000,
     timeout: 15000,
     dataTimeout: 600000,

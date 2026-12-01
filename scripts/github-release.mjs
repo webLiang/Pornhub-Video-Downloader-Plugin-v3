@@ -157,6 +157,13 @@ const THEME_HIGHLIGHTS = {
     ar: 'عاد تشغيل Huangguo على النطاق الدائم والمرايا المتبدلة مثل *.adihsppe.cc. الصفحات التي تنشر العناوين فقط ليست مواقع فيديو.',
     hi: 'Huangguo प्लेबैक स्थायी डोमेन और *.adihsppe.cc जैसे बदलते मिरर पर फिर से काम करता है। केवल पता दिखाने वाले पेज वीडियो साइट नहीं हैं।',
   },
+  missavRecentCdn: {
+    en: 'Fixed recent MissAV videos that were detected but failed to download with HTTP 403. Playback lists now use the site’s current CDN address.',
+    zh_CN: '修复最近的 MissAV 视频能识别但下载报 HTTP 403 的问题。播放列表现在使用站点当前的 CDN 地址。',
+    es: 'Se corrigió la descarga de vídeos recientes de MissAV que se detectaban pero fallaban con HTTP 403. La lista usa la dirección CDN actual del sitio.',
+    ar: 'تم إصلاح تنزيل فيديوهات MissAV الحديثة التي كانت تُكتشف ثم تفشل بخطأ HTTP 403. تستخدم قائمة التشغيل الآن عنوان CDN الحالي للموقع.',
+    hi: 'हाल के MissAV वीडियो जो पहचान तो जाते थे लेकिन HTTP 403 से डाउनलोड नहीं होते थे, वह ठीक किया गया। प्लेलिस्ट अब साइट के मौजूदा CDN पते का उपयोग करती है।',
+  },
   av01Njav: {
     en: 'Added download support for AV01 (av01.media) and NJAV (njav.com). Open a watch page; the download uses the same stream as the on-page player.',
     zh_CN: '新增 AV01（av01.media）和 NJAV（njav.com）下载支持。打开播放页即可，下载使用页面播放器同一路视频。',
@@ -265,6 +272,7 @@ const FILE_THEME_RULES = [
   { theme: 'taskCardActions', test: /src\/pages\/popup\/components\/DownloadTaskCard/ },
   { theme: 'downloadTolerance', test: /downloadSettingsStorage/ },
   { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
+  { theme: 'missavRecentCdn', test: /sites\/missav\/extractPacked\.ts$/ },
 ];
 
 /** Group shipped paths in the Changes section (vs previous tag, including working tree). */
