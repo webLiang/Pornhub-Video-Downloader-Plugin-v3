@@ -7,7 +7,6 @@ Compared to `v1.6.4`.
 - **fix: resume truncated HLS bodies so interrupted AV01 downloads can finish** (`e894614`)
   Keep interrupted HLS segment bytes and continue them with Range so 1080p
   AV01 downloads can finish. Speed and progress update about every 300ms.
-  Co-authored-by: Cursor <cursoragent@cursor.com>
 
 Shipped since previous tag (includes uncommitted files when present):
 
