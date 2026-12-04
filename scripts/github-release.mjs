@@ -164,6 +164,13 @@ const THEME_HIGHLIGHTS = {
     ar: 'تم إصلاح تنزيل فيديوهات MissAV الحديثة التي كانت تُكتشف ثم تفشل بخطأ HTTP 403. تستخدم قائمة التشغيل الآن عنوان CDN الحالي للموقع.',
     hi: 'हाल के MissAV वीडियो जो पहचान तो जाते थे लेकिन HTTP 403 से डाउनलोड नहीं होते थे, वह ठीक किया गया। प्लेलिस्ट अब साइट के मौजूदा CDN पते का उपयोग करती है।',
   },
+  av01SegmentResume: {
+    en: 'Fixed AV01 1080p downloads that paused after many segments failed. When the CDN cuts a large segment short, the download keeps the bytes already received and continues with a Range request. Speed and progress refresh about every 300ms while a segment is still downloading.',
+    zh_CN: '修复 AV01 1080p 大量分片失败后下载被暂停的问题。CDN 中途掐断大分片时，会保留已收到的字节并用 Range 续传。速度和进度大约每 300 毫秒更新一次，不必等整片下完。',
+    es: 'Se corrigió la descarga en 1080p de AV01 que se pausaba tras fallar muchos segmentos. Si el CDN corta un segmento grande, se conservan los bytes ya recibidos y se continúa con una petición Range. La velocidad y el progreso se actualizan cada 300 ms mientras el segmento sigue descargándose.',
+    ar: 'تم إصلاح تنزيلات AV01 بدقة 1080p التي كانت تتوقف بعد فشل عدد كبير من المقاطع. إذا قطع CDN مقطعاً كبيراً، يُحتفظ بالبايتات المستلمة ويُستكمل الطلب بـ Range. تتحدث السرعة والتقدم كل 300 مللي ثانية أثناء وصول المقطع.',
+    hi: 'AV01 1080p डाउनलोड ठीक किया गया, जो कई सेगमेंट फेल होने पर रुक जाता था। CDN बड़ा सेगमेंट बीच में काट दे तो पहले से मिले बाइट रखे जाते हैं और Range से आगे जारी रहता है। सेगमेंट आते समय गति और प्रगति लगभग हर 300ms पर अपडेट होती है।',
+  },
   av01Njav: {
     en: 'Added download support for AV01 (av01.media) and NJAV (njav.com). Open a watch page; the download uses the same stream as the on-page player.',
     zh_CN: '新增 AV01（av01.media）和 NJAV（njav.com）下载支持。打开播放页即可，下载使用页面播放器同一路视频。',
@@ -273,6 +280,7 @@ const FILE_THEME_RULES = [
   { theme: 'downloadTolerance', test: /downloadSettingsStorage/ },
   { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
   { theme: 'missavRecentCdn', test: /sites\/missav\/extractPacked\.ts$/ },
+  { theme: 'av01SegmentResume', test: /hlsRangeFetch|m3u8-downloader-core|formatDownloadSpeed/ },
 ];
 
 /** Group shipped paths in the Changes section (vs previous tag, including working tree). */
@@ -305,6 +313,7 @@ const COMMIT_THEME_RULES = [
   { theme: 'pornhubChannelName', test: /usernameWrap|getPornhubUploaderName|related.?video|channel name|uploader name/i },
   { theme: 'popupGithubCta', test: /popupSupport|star this repo|report a bug|github.*star|给仓库点/i },
   { theme: 'huangguoPlayback', test: /encrypted playback|rotating domains/i },
+  { theme: 'av01SegmentResume', test: /resume truncated HLS|interrupted AV01/i },
   { theme: 'av01Njav', test: /add AV01 and NJAV downloads/i },
   { theme: 'popupResourceStatus', test: /popup resource status/i },
   { theme: 'huangdouHuangguo', test: /huangdou|黄豆|黄果|huangguo(?!.*encrypted playback)/i },

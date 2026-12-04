@@ -9,6 +9,12 @@ export function formatDownloadSpeed(bytesPerSec: number): string {
   return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
 }
 
+/** Minimum time between speed recalculations. Faster progress events keep the previous value. */
+const SPEED_SAMPLE_MS = 300;
+
+/** Drop the label to zero only after this long with no new bytes, so a short gap does not flash "—". */
+const SPEED_HOLD_MS = 2000;
+
 type SpeedSampleState = {
   lastBytes: number;
   lastTime: number;
@@ -35,9 +41,17 @@ export class DownloadSpeedTracker {
     }
 
     const elapsed = now - state.lastTime;
-    if (elapsed > 100) {
-      const delta = fetchedBytes - state.lastBytes;
-      state.speedBps = delta > 0 ? delta / (elapsed / 1000) : 0;
+    if (elapsed < SPEED_SAMPLE_MS) {
+      return formatDownloadSpeed(state.speedBps);
+    }
+
+    const delta = fetchedBytes - state.lastBytes;
+    if (delta > 0) {
+      state.speedBps = delta / (elapsed / 1000);
+      state.lastBytes = fetchedBytes;
+      state.lastTime = now;
+    } else if (elapsed >= SPEED_HOLD_MS) {
+      state.speedBps = 0;
       state.lastBytes = fetchedBytes;
       state.lastTime = now;
     }
