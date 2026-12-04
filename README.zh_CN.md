@@ -103,7 +103,8 @@ Quetta 同时提供一款官方的多平台视频下载插件，支持 **YouTube
 | NJAV | njav.com |
 | 糖心 Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
-| 黄果短剧 | huangguoai.com · huangguoai.io · adihsppe.cc |
+| 黄果短剧 | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
+| 黄果短剧 H5 | hgdjh64.lol · hgdjh65.lol |
 | 黄豆魔改短剧 H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV：自动识别播放页当前使用的播放器域名，HLS 下载使用对应的 Origin/Referer 请求头。
@@ -114,7 +115,9 @@ NJAV：打开播放页（例如 `/zh/xvideos/{code}`）。
 
 黄豆：从 https://hdmgdj.com/ 进入「在线 H5 观看」线路，开始播放当前集后打开插件。地址发布页本身没有可下载的视频。
 
-黄果：在这些域名的播放页打开插件。`00b4b.adihsppe.cc` 这类轮换子域按 `adihsppe.cc` 匹配。`hgai12.com`、`huangguoai.pages.dev`、`huang-guo.pages.dev` 只发布地址，页面上没有视频。
+黄果：在这些域名的播放页打开插件。`00b4b.adihsppe.cc`、`0b5041.dfyywnzli.cc` 这类轮换子域按根域匹配。`hgai12.com`、`huangguoai.pages.dev`、`huang-guo.pages.dev` 只发布地址，页面上没有视频。
+
+黄果 H5：打开 `/pc/pages/player/player`（手机是 `/pages/player/player`）。`120314.hgdjh65.lol` 这类子域按 `hgdjh65.lol` 匹配，另一条在用的根域是 `hgdjh64.lol`。`dj687.com`、`hgdj90.com`、`hgdj92.com` 只是下载或地址页，没有播放器。
 
 ---
 

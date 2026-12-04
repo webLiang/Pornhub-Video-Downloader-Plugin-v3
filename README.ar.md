@@ -8,7 +8,7 @@
 - **हिन्दी**：[README.hi.md](README.hi.md)
 - **العربية**（الحالي）：[README.ar.md](README.ar.md)
 
-إضافة Chrome لتنزيل فيديو Pornhub، والتنزيل بدقات متعددة من Xvideos وXNXX وxHamster وRedTube وMissAV و123AV وAV01 وNJAV وTangxin Vlog وRou.video وHuangguo وHuangdou.
+إضافة Chrome لتنزيل فيديو Pornhub، والتنزيل بدقات متعددة من Xvideos وXNXX وxHamster وRedTube وMissAV و123AV وAV01 وNJAV وTangxin Vlog وRou.video وHuangguo وHuangguo H5 وHuangdou.
 
 يستمر هذا المستودع بعد توقف صيانة [المشروع الأصلي](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) وإيقاف Manifest V2.
 
@@ -105,7 +105,8 @@
 | NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
-| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
+| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
+| Huangguo H5 | hgdjh64.lol · hgdjh65.lol |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: يتعرف تلقائيًا على نطاق المشغّل الحالي ويستخدم ترويسات Origin/Referer الخاصة به لتنزيل HLS.
@@ -116,7 +117,9 @@ NJAV: افتح صفحة مشاهدة مثل `/zh/xvideos/{code}`.
 
 Huangdou: افتح أحد روابط المشاهدة H5 من https://hdmgdj.com/ وشغّل الحلقة ثم افتح الإضافة. صفحة العناوين نفسها لا تحتوي على فيديو.
 
-Huangguo: افتح صفحة المشاهدة على هذه النطاقات. النطاقات الفرعية المتبدلة مثل `00b4b.adihsppe.cc` تطابق `adihsppe.cc`. صفحات `hgai12.com` و`huangguoai.pages.dev` و`huang-guo.pages.dev` تنشر العناوين فقط ولا تحتوي على فيديو.
+Huangguo: افتح صفحة المشاهدة على هذه النطاقات. النطاقات الفرعية المتبدلة مثل `00b4b.adihsppe.cc` و`0b5041.dfyywnzli.cc` تطابق النطاق القابل للتسجيل. صفحات `hgai12.com` و`huangguoai.pages.dev` و`huang-guo.pages.dev` تنشر العناوين فقط ولا تحتوي على فيديو.
+
+Huangguo H5: افتح `/pc/pages/player/player` (وعلى الهاتف `/pages/player/player`). مضيف مثل `120314.hgdjh65.lol` يطابق `hgdjh65.lol`، و`hgdjh64.lol` هو الواجهة الحية الأخرى. `dj687.com` و`hgdj90.com` و`hgdj92.com` صفحات تنزيل أو عناوين وليس فيها مشغل.
 
 ---
 

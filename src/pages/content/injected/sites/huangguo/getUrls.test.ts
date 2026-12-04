@@ -46,7 +46,14 @@ describe('Huangguo episode sniffing', () => {
   });
 
   it('registers watch domains without treating pages.dev as one site', () => {
-    expect(domains).toEqual(['huangguoai.com', 'huangguoai.io', 'adihsppe.cc']);
+    expect(domains).toEqual([
+      'huangguoai.com',
+      'huangguoai.io',
+      'adihsppe.cc',
+      'dfyywnzli.cc',
+      'hdylxmbk.cc',
+      'ediayikma.cc',
+    ]);
     for (const domain of domains) {
       expect(siteHostGetUrls[domain]?.getUrls).toBe(getHuangguoUrls);
     }

@@ -150,6 +150,20 @@ const THEME_HIGHLIGHTS = {
     ar: 'تمت إضافة دعم لموقعي Huangdou وHuangguo.',
     hi: 'Huangdou और Huangguo साइटों के लिए समर्थन जोड़ा गया।',
   },
+  huangguoH5: {
+    en: 'Added Huangguo H5 downloads. Open the player page on hgdjh64.lol or hgdjh65.lol, including rotating subdomains, and start the episode. Address or download pages such as dj687.com have no player.',
+    zh_CN: '新增黄果短剧 H5 下载。在 hgdjh64.lol 或 hgdjh65.lol（含子域）打开播放页并开始播放。dj687.com 这类只有地址或下载、没有播放器的页面不能下载。',
+    es: 'Se añadió la descarga de Huangguo H5. Abre el reproductor en hgdjh64.lol o hgdjh65.lol, incluidos los subdominios rotativos, y empieza el episodio. Las páginas de direcciones o descarga como dj687.com no tienen reproductor.',
+    ar: 'تمت إضافة تنزيل Huangguo H5. افتح صفحة المشغّل على hgdjh64.lol أو hgdjh65.lol بما في ذلك النطاقات الفرعية المتبدلة، ثم ابدأ الحلقة. صفحات العناوين أو التنزيل مثل dj687.com لا تحتوي على مشغّل.',
+    hi: 'Huangguo H5 डाउनलोड जोड़ा गया। hgdjh64.lol या hgdjh65.lol (बदलते सबडोमेन सहित) पर प्लेयर पेज खोलकर एपिसोड शुरू करें। dj687.com जैसे सिर्फ़ पता या डाउनलोड पेज पर प्लेयर नहीं है।',
+  },
+  huangguoWatchHosts: {
+    en: 'Huangguo watch pages now also include the newer hosts dfyywnzli.cc, hdylxmbk.cc, and ediayikma.cc. Their subdomains match the same way as existing mirrors.',
+    zh_CN: '黄果播放页新增域名 dfyywnzli.cc、hdylxmbk.cc、ediayikma.cc，子域名按现有镜像同样匹配。',
+    es: 'Las páginas de Huangguo ahora también incluyen los hosts dfyywnzli.cc, hdylxmbk.cc y ediayikma.cc. Sus subdominios se reconocen igual que los espejos existentes.',
+    ar: 'صفحات مشاهدة Huangguo تشمل الآن أيضاً dfyywnzli.cc وhdylxmbk.cc وediayikma.cc. تُطابق نطاقاتها الفرعية بنفس طريقة المرايا الحالية.',
+    hi: 'Huangguo वॉच पेज में अब dfyywnzli.cc, hdylxmbk.cc और ediayikma.cc भी शामिल हैं। इनके सबडोमेन मौजूदा मिरर की तरह मेल खाते हैं।',
+  },
   huangguoPlayback: {
     en: 'Huangguo playback works again on the permanent domain and rotating mirrors such as *.adihsppe.cc. Address-only pages are not video hosts.',
     zh_CN: '黄果播放地址恢复可用：永久域名和 *.adihsppe.cc 这类轮换镜像都能下载。只发布地址、没有播放器的页面不是视频站。',
@@ -312,11 +326,13 @@ const COMMIT_THEME_RULES = [
   { theme: 'missav123av', test: /missav|123av|surrit|javplayer/i },
   { theme: 'pornhubChannelName', test: /usernameWrap|getPornhubUploaderName|related.?video|channel name|uploader name/i },
   { theme: 'popupGithubCta', test: /popupSupport|star this repo|report a bug|github.*star|给仓库点/i },
+  { theme: 'huangguoH5', test: /Huangguo H5 player|hgdjh6/i },
+  { theme: 'huangguoWatchHosts', test: /newer watch hosts|dfyywnzli/i },
   { theme: 'huangguoPlayback', test: /encrypted playback|rotating domains/i },
   { theme: 'av01SegmentResume', test: /resume truncated HLS|interrupted AV01/i },
   { theme: 'av01Njav', test: /add AV01 and NJAV downloads/i },
   { theme: 'popupResourceStatus', test: /popup resource status/i },
-  { theme: 'huangdouHuangguo', test: /huangdou|黄豆|黄果|huangguo(?!.*encrypted playback)/i },
+  { theme: 'huangdouHuangguo', test: /added support for Huangdou and Huangguo|新增黄豆 \/ 黄果站点/i },
 ];
 
 /** @typedef {{ notesFile?: string, bodyFile?: string, assets: string[], dryRun: boolean, publish: boolean, skipBuild: boolean, commit: boolean, push: boolean, title?: string, commitMessage?: string }} CliOptions */
@@ -677,7 +693,8 @@ function formatChangesSection(commits, changedPaths = []) {
       if (commit.body) {
         for (const line of commit.body.split('\n')) {
           const trimmed = line.trim();
-          if (trimmed) lines.push(`  ${trimmed}`);
+          if (!trimmed || /^(Co-authored-by|Signed-off-by|Made-with):/i.test(trimmed)) continue;
+          lines.push(`  ${trimmed}`);
         }
       }
     }
