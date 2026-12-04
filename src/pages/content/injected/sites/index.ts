@@ -7,6 +7,8 @@ import { getTangxinVlogUrls } from './tangxinvlog';
 import { getRouvideoUrls } from './rouvideo';
 import { getHuangguoUrls } from './huangguo';
 import huangguoDomains from './huangguo/domains.json';
+import { getHgdjUrls } from './hgdj';
+import hgdjDomains from './hgdj/domains.json';
 import { getHuangdouUrls } from './huangdou';
 import huangdouDomains from './huangdou/domains.json';
 
@@ -17,6 +19,7 @@ import huangdouDomains from './huangdou/domains.json';
  */
 export const siteHostGetUrls: Record<string, { getUrls: SiteGetUrls }> = {
   ...Object.fromEntries(huangguoDomains.map(domain => [domain, { getUrls: getHuangguoUrls }])),
+  ...Object.fromEntries(hgdjDomains.map(domain => [domain, { getUrls: getHgdjUrls }])),
   ...Object.fromEntries(huangdouDomains.map(domain => [domain, { getUrls: getHuangdouUrls }])),
   'rou.video': {
     getUrls: getRouvideoUrls,

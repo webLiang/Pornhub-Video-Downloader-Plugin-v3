@@ -8,7 +8,7 @@
 - **हिन्दी**（वर्तमान）：[README.hi.md](README.hi.md)
 - **العربية**：[README.ar.md](README.ar.md)
 
-Chrome एक्सटेंशन, Pornhub वीडियो डाउनलोड के लिए, और Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo तथा Huangdou से मल्टी-रेज़ोल्यूशन डाउनलोड के लिए।
+Chrome एक्सटेंशन, Pornhub वीडियो डाउनलोड के लिए, और Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo, Huangguo H5 तथा Huangdou से मल्टी-रेज़ोल्यूशन डाउनलोड के लिए।
 
 [मूल प्रोजेक्ट](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) का रखरखाव रुकने और Manifest V2 के डिप्रिकेट होने के बाद यह रिपॉज़िटरी जारी है।
 
@@ -105,7 +105,8 @@ Quetta एक आधिकारिक मल्टी-प्लेटफ़ॉ�
 | NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
-| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
+| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
+| Huangguo H5 | hgdjh64.lol · hgdjh65.lol |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: मौजूदा प्लेयर डोमेन अपने आप पहचानता है और HLS डाउनलोड के लिए उसी के Origin/Referer हेडर इस्तेमाल करता है।
@@ -116,7 +117,9 @@ NJAV: `/zh/xvideos/{code}` जैसा वॉच पेज खोलें।
 
 Huangdou: https://hdmgdj.com/ से H5 देखने का लिंक खोलें, एपिसोड चलाएँ और फिर एक्सटेंशन खोलें। पता सूची वाले पृष्ठ पर वीडियो नहीं है।
 
-Huangguo: इन डोमेन के वॉच पेज पर एक्सटेंशन खोलें। `00b4b.adihsppe.cc` जैसे बदलते सबडोमेन `adihsppe.cc` से मेल खाते हैं। `hgai12.com`, `huangguoai.pages.dev` और `huang-guo.pages.dev` सिर्फ पता दिखाते हैं, उन पर वीडियो नहीं है।
+Huangguo: इन डोमेन के वॉच पेज पर एक्सटेंशन खोलें। `00b4b.adihsppe.cc` और `0b5041.dfyywnzli.cc` जैसे बदलते सबडोमेन रजिस्ट्रबल डोमेन से मेल खाते हैं। `hgai12.com`, `huangguoai.pages.dev` और `huang-guo.pages.dev` सिर्फ पता दिखाते हैं, उन पर वीडियो नहीं है।
+
+Huangguo H5: `/pc/pages/player/player` खोलें (मोबाइल पर `/pages/player/player`)। `120314.hgdjh65.lol` जैसा होस्ट `hgdjh65.lol` से मेल खाता है; `hgdjh64.lol` दूसरा लाइव फ्रंट है। `dj687.com`, `hgdj90.com` और `hgdj92.com` डाउनलोड या पता पृष्ठ हैं, उन पर प्लेयर नहीं है।
 
 ---
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 const packageJson = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
 const huangdouDomains = JSON.parse(fs.readFileSync('./src/pages/content/injected/sites/huangdou/domains.json', 'utf8'));
 const huangguoDomains = JSON.parse(fs.readFileSync('./src/pages/content/injected/sites/huangguo/domains.json', 'utf8'));
+const hgdjDomains = JSON.parse(fs.readFileSync('./src/pages/content/injected/sites/hgdj/domains.json', 'utf8'));
 
 /**
  * Apex plus subdomains. `https://*.example.com/*` does not match `https://example.com/*`.
@@ -65,6 +66,7 @@ const manifest = {
         'https://*.redtube.com/*',
         ...huangdouDomains.map(domain => `https://*.${domain}/*`),
         ...registrableHostMatches(huangguoDomains),
+        ...registrableHostMatches(hgdjDomains),
       ],
       js: ['src/pages/injectedMain/index.js'],
       world: 'MAIN',

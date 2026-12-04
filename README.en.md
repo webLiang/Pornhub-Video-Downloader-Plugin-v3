@@ -8,7 +8,7 @@
 - **हिन्दी**：[README.hi.md](README.hi.md)
 - **العربية**：[README.ar.md](README.ar.md)
 
-Chrome extension for Pornhub video download, with multi-resolution download from Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo, and Huangdou.
+Chrome extension for Pornhub video download, with multi-resolution download from Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo, Huangguo H5, and Huangdou.
 
 This repo continues after the [original project](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) stopped being maintained and Manifest V2 was deprecated.
 
@@ -105,7 +105,8 @@ Videos on the sites below can be downloaded. Language subdomains of a listed hos
 | NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
-| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
+| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
+| Huangguo H5 | hgdjh64.lol · hgdjh65.lol |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: automatically follows the watch page's current player domain and uses its Origin/Referer for HLS downloads.
@@ -116,7 +117,9 @@ NJAV: open a watch page such as `/zh/xvideos/{code}`.
 
 Huangdou: open an H5 watching route from https://hdmgdj.com/, start the episode, then open the extension. The address publication page itself has no video.
 
-Huangguo: open a watch page on these hosts. Rotating subdomains such as `00b4b.adihsppe.cc` match `adihsppe.cc`. `hgai12.com`, `huangguoai.pages.dev`, and `huang-guo.pages.dev` only publish addresses and have no video.
+Huangguo: open a watch page on these hosts. Rotating subdomains such as `00b4b.adihsppe.cc` and `0b5041.dfyywnzli.cc` match the registrable domain. `hgai12.com`, `huangguoai.pages.dev`, and `huang-guo.pages.dev` only publish addresses and have no video.
+
+Huangguo H5: open `/pc/pages/player/player` (mobile uses `/pages/player/player`). Hosts such as `120314.hgdjh65.lol` match `hgdjh65.lol`; `hgdjh64.lol` is the other live front. `dj687.com`, `hgdj90.com`, and `hgdj92.com` are download or address pages and have no player.
 
 ---
 

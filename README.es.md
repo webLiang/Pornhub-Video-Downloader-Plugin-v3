@@ -8,7 +8,7 @@
 - **हिन्दी**：[README.hi.md](README.hi.md)
 - **العربية**：[README.ar.md](README.ar.md)
 
-Extensión de Chrome para descargar videos de Pornhub, y también en múltiples resoluciones desde Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo y Huangdou.
+Extensión de Chrome para descargar videos de Pornhub, y también en múltiples resoluciones desde Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo, Huangguo H5 y Huangdou.
 
 Este repositorio continúa después de que el [proyecto original](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin) dejó de mantenerse y Manifest V2 quedó obsoleto.
 
@@ -105,7 +105,8 @@ Se pueden descargar los videos de los sitios de abajo. También se incluyen los 
 | NJAV | njav.com |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
-| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc |
+| Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
+| Huangguo H5 | hgdjh64.lol · hgdjh65.lol |
 | Huangdou H5 | iwgsqufx.cc · roufquunbu.cc · ahievheved.cc · nbsito.top · tideember.cc · momodrift.top · zuzuspot.top · zuzucast.top · glowcanvas.cc · eyeonneb.cc |
 
 123AV: detecta el dominio actual del reproductor y usa sus cabeceras Origin/Referer para descargar HLS.
@@ -116,7 +117,9 @@ NJAV: abre una página de reproducción como `/zh/xvideos/{code}`.
 
 Huangdou: abre una ruta H5 desde https://hdmgdj.com/, reproduce el episodio y abre la extensión. La página de direcciones no contiene vídeos.
 
-Huangguo: abre una página de reproducción en estos dominios. Los subdominios rotativos como `00b4b.adihsppe.cc` coinciden con `adihsppe.cc`. `hgai12.com`, `huangguoai.pages.dev` y `huang-guo.pages.dev` solo publican direcciones y no tienen vídeo.
+Huangguo: abre una página de reproducción en estos dominios. Los subdominios rotativos como `00b4b.adihsppe.cc` y `0b5041.dfyywnzli.cc` coinciden con el dominio registrable. `hgai12.com`, `huangguoai.pages.dev` y `huang-guo.pages.dev` solo publican direcciones y no tienen vídeo.
+
+Huangguo H5: abre `/pc/pages/player/player` (en el móvil, `/pages/player/player`). Un host como `120314.hgdjh65.lol` coincide con `hgdjh65.lol`; `hgdjh64.lol` es el otro frente activo. `dj687.com`, `hgdj90.com` y `hgdj92.com` son páginas de descarga o de direcciones y no tienen reproductor.
 
 ---
 
