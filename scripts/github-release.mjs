@@ -178,6 +178,20 @@ const THEME_HIGHLIGHTS = {
     ar: 'تم إصلاح تنزيل فيديوهات MissAV الحديثة التي كانت تُكتشف ثم تفشل بخطأ HTTP 403. تستخدم قائمة التشغيل الآن عنوان CDN الحالي للموقع.',
     hi: 'हाल के MissAV वीडियो जो पहचान तो जाते थे लेकिन HTTP 403 से डाउनलोड नहीं होते थे, वह ठीक किया गया। प्लेलिस्ट अब साइट के मौजूदा CDN पते का उपयोग करती है।',
   },
+  av01RateLimit: {
+    en: 'AV01 downloads keep going when the CDN rate-limits (HTTP 429). Those segments return to the queue instead of pausing after four failures. Normal downloads still run up to 10 at once; after a rate limit, at most 2 run at once.',
+    zh_CN: 'AV01 遇到 CDN 限流（HTTP 429）时会继续下载，这些分片回到队列，不会在 4 次失败后暂停。平时仍最多同时 10 个；限流后最多同时 2 个。',
+    es: 'Las descargas de AV01 continúan cuando el CDN limita la velocidad (HTTP 429). Esos segmentos vuelven a la cola y la tarea no se pausa tras cuatro fallos. Lo normal sigue siendo hasta 10 a la vez; tras un límite, como máximo 2.',
+    ar: 'تستمر تنزيلات AV01 عندما يحد CDN المعدل (HTTP 429). تعود تلك المقاطع إلى قائمة الانتظار ولا تتوقف المهمة بعد أربع محاولات. التنزيل العادي يبقى حتى 10 معاً؛ بعد التقييد يصبح الحد 2.',
+    hi: 'CDN रेट-लिमिट (HTTP 429) पर AV01 डाउनलोड जारी रहता है। वे सेगमेंट कतार में वापस जाते हैं और चार असफलताओं पर काम नहीं रुकता। सामान्य रूप से एक साथ अधिकतम 10; लिमिट के बाद अधिकतम 2।',
+  },
+  popupNoticeHold: {
+    en: 'Popup notices stay on screen for their full time. Refreshing the download list no longer closes a notice early.',
+    zh_CN: '弹窗提示会显示满设定时间。下载列表刷新时不会把提示提前关掉。',
+    es: 'Los avisos del popup permanecen el tiempo completo. Actualizar la lista de descargas ya no cierra un aviso antes de tiempo.',
+    ar: 'تبقى تنبيهات النافذة للمدة كاملة. تحديث قائمة التنزيل لم يعد يُغلق التنبيه مبكراً.',
+    hi: 'पॉपअप सूचनाएँ पूरी अवधि तक रहती हैं। डाउनलोड सूची रीफ़्रेश होने पर सूचना जल्दी बंद नहीं होती।',
+  },
   av01SegmentResume: {
     en: 'Fixed AV01 1080p downloads that paused after many segments failed. When the CDN cuts a large segment short, the download keeps the bytes already received and continues with a Range request. Speed and progress refresh about every 300ms while a segment is still downloading.',
     zh_CN: '修复 AV01 1080p 大量分片失败后下载被暂停的问题。CDN 中途掐断大分片时，会保留已收到的字节并用 Range 续传。速度和进度大约每 300 毫秒更新一次，不必等整片下完。',
@@ -294,7 +308,7 @@ const FILE_THEME_RULES = [
   { theme: 'downloadTolerance', test: /downloadSettingsStorage/ },
   { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
   { theme: 'missavRecentCdn', test: /sites\/missav\/extractPacked\.ts$/ },
-  { theme: 'av01SegmentResume', test: /hlsRangeFetch|m3u8-downloader-core|formatDownloadSpeed/ },
+  { theme: 'popupNoticeHold', test: /popup\/components\/Toast\.tsx$/ },
 ];
 
 /** Group shipped paths in the Changes section (vs previous tag, including working tree). */
@@ -329,6 +343,8 @@ const COMMIT_THEME_RULES = [
   { theme: 'huangguoH5', test: /Huangguo H5 player|hgdjh6/i },
   { theme: 'huangguoWatchHosts', test: /newer watch hosts|dfyywnzli/i },
   { theme: 'huangguoPlayback', test: /encrypted playback|rotating domains/i },
+  { theme: 'av01RateLimit', test: /HTTP 429|rate-limited segments/i },
+  { theme: 'popupNoticeHold', test: /popup notices from closing early/i },
   { theme: 'av01SegmentResume', test: /resume truncated HLS|interrupted AV01/i },
   { theme: 'av01Njav', test: /add AV01 and NJAV downloads/i },
   { theme: 'popupResourceStatus', test: /popup resource status/i },
