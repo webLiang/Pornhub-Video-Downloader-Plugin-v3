@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import './Toast.css';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
@@ -15,19 +15,26 @@ const DEFAULT_TOAST_DURATION_MS = 2000;
 /** Wait for exit animation before unmount (ms). */
 const TOAST_EXIT_ANIMATION_MS = 200;
 
+/** Show a short notice, then remove it. The timer starts once and is not reset by parent re-renders. */
 const Toast = ({ message, type = 'info', duration = DEFAULT_TOAST_DURATION_MS, onClose }: ToastProps) => {
   const [visible, setVisible] = useState(true);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let exitTimer: ReturnType<typeof setTimeout> | undefined;
+    const hideTimer = setTimeout(() => {
       setVisible(false);
-      setTimeout(() => {
-        onClose && onClose();
+      exitTimer = setTimeout(() => {
+        onCloseRef.current?.();
       }, TOAST_EXIT_ANIMATION_MS);
     }, duration);
 
-    return () => clearTimeout(timer);
-  }, [duration, onClose]);
+    return () => {
+      clearTimeout(hideTimer);
+      clearTimeout(exitTimer);
+    };
+  }, [duration]);
 
   if (!visible) return null;
 
