@@ -44,6 +44,22 @@ async function handleMessage() {
   // Helvid rejects extension-origin fetches. chrome.tabs.sendMessage only hits the top frame,
   // so this frame forwards the URL into the upload18 player iframe.
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (sender.id != chrome.runtime.id || message?.type !== 'av01-fetch-playlist' || typeof message.url !== 'string') {
+      return false;
+    }
+    if (!isAv01PlaylistUrl(message.url)) {
+      sendResponse({ ok: false, error: 'unexpected playlist url' });
+      return false;
+    }
+    // The service worker's own fetch is cut off while segment downloads are in
+    // flight. This page can read the same playlist directly.
+    void fetchAv01Playlist(message.url).then(result => {
+      sendResponse(result);
+    });
+    return true;
+  });
+
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id != chrome.runtime.id || message?.type !== 'u18-fetch' || typeof message.url !== 'string') {
       return false;
     }
@@ -55,6 +71,40 @@ async function handleMessage() {
 }
 
 const U18_BRIDGE = 'pornhub-vd-u18';
+
+/** Signed AV01 media playlists live on this CDN, not on the watch page. */
+function isAv01PlaylistUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'customers.iw01.xyz' &&
+      parsed.pathname.toLowerCase().endsWith('.m3u8')
+    );
+  } catch (error) {
+    console.warn('[av01] playlist url rejected', error);
+    return false;
+  }
+}
+
+/**
+ * Read an AV01 playlist from this tab. The CDN answers the page quickly and
+ * closes the same request from the service worker after a few seconds.
+ */
+async function fetchAv01Playlist(
+  url: string,
+): Promise<{ ok: boolean; status?: number; text?: string; error?: string }> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return { ok: false, status: response.status, error: `HTTP ${response.status}` };
+    const text = await response.text();
+    if (!text.includes('#EXTM3U')) return { ok: false, status: response.status, error: 'not a playlist' };
+    return { ok: true, status: response.status, text };
+  } catch (error) {
+    console.warn('[av01] playlist fetch failed', error);
+    return { ok: false, error: error instanceof Error ? error.message : 'playlist fetch failed' };
+  }
+}
 
 function getHttpsSiteOrigin(url: string, domain: string): string | null {
   try {
