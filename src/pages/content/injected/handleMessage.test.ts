@@ -103,6 +103,41 @@ describe('video resource messages', () => {
   });
 });
 
+it('fetches an AV01 playlist in the tab and rejects other URLs', async () => {
+  await import('./handleMessage');
+  let listener: RuntimeListener | undefined;
+  for (const [candidate] of addListener.mock.calls) {
+    const sendResponse = vi.fn();
+    candidate(
+      { type: 'av01-fetch-playlist', url: 'https://example.test/no.m3u8' },
+      { id: 'test-extension' },
+      sendResponse,
+    );
+    if (sendResponse.mock.calls.length) {
+      listener = candidate;
+      expect(sendResponse).toHaveBeenCalledWith({ ok: false, error: 'unexpected playlist url' });
+      break;
+    }
+  }
+  expect(listener).toBeTypeOf('function');
+
+  const playlist = '#EXTM3U\n#EXT-X-ENDLIST\n';
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(playlist, { status: 200 }));
+  const okResponse = vi.fn();
+  expect(
+    listener?.(
+      {
+        type: 'av01-fetch-playlist',
+        url: 'https://customers.iw01.xyz/api/v1/videos/1/manifest/index.m3u8?access_token=tok',
+      },
+      { id: 'test-extension' },
+      okResponse,
+    ),
+  ).toBe(true);
+  await vi.waitFor(() => expect(okResponse).toHaveBeenCalledWith({ ok: true, status: 200, text: playlist }));
+  fetchMock.mockRestore();
+});
+
 it('accepts a response only from the player window that received the request', async () => {
   const player = document.createElement('iframe');
   player.src = 'https://player.upload18.to/video';

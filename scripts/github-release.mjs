@@ -178,6 +178,13 @@ const THEME_HIGHLIGHTS = {
     ar: 'تم إصلاح تنزيل فيديوهات MissAV الحديثة التي كانت تُكتشف ثم تفشل بخطأ HTTP 403. تستخدم قائمة التشغيل الآن عنوان CDN الحالي للموقع.',
     hi: 'हाल के MissAV वीडियो जो पहचान तो जाते थे लेकिन HTTP 403 से डाउनलोड नहीं होते थे, वह ठीक किया गया। प्लेलिस्ट अब साइट के मौजूदा CDN पते का उपयोग करती है।',
   },
+  av01Playlist: {
+    en: 'Fixed AV01 downloads that failed before any segment arrived. Init and media files now use the player /hls path instead of a storage path that returns HTTP 404. Playlists are read from the open watch page, so a busy CDN no longer cuts the list off and fails the task at 0%.',
+    zh_CN: '修复 AV01 还没开始下分片就失败的问题。初始化和媒体文件改为播放器使用的 /hls 路径，不再请求会返回 HTTP 404 的存储路径。播放列表改由已打开的播放页读取，CDN 忙碌时不会再把列表掐断并让任务停在 0%。',
+    es: 'Se corrigieron las descargas de AV01 que fallaban antes de cualquier segmento. Los archivos de inicio y de medios usan la ruta /hls del reproductor, no una ruta de almacenamiento que responde HTTP 404. La lista se lee desde la página abierta, así que un CDN ocupado ya no la corta y deja la tarea en 0%.',
+    ar: 'تم إصلاح تنزيلات AV01 التي كانت تفشل قبل أي مقطع. تستخدم ملفات التهيئة والوسائط مسار /hls الخاص بالمشغّل بدلاً من مسار تخزين يعيد HTTP 404. تُقرأ قائمة التشغيل من صفحة المشاهدة المفتوحة، فلا يقطعها CDN المشغول ويفشل المهمة عند 0٪.',
+    hi: 'AV01 डाउनलोड ठीक किए गए जो किसी सेगमेंट से पहले ही फेल हो जाते थे। इनिट और मीडिया फ़ाइलें अब प्लेयर वाला /hls पथ इस्तेमाल करती हैं, वह स्टोरेज पथ नहीं जो HTTP 404 देता है। प्लेलिस्ट खुले वॉच पेज से पढ़ी जाती है, इसलिए व्यस्त CDN सूची काटकर काम को 0% पर नहीं गिराता।',
+  },
   av01RateLimit: {
     en: 'AV01 downloads keep going when the CDN rate-limits (HTTP 429). Those segments return to the queue instead of pausing after four failures. Normal downloads still run up to 10 at once; after a rate limit, at most 2 run at once.',
     zh_CN: 'AV01 遇到 CDN 限流（HTTP 429）时会继续下载，这些分片回到队列，不会在 4 次失败后暂停。平时仍最多同时 10 个；限流后最多同时 2 个。',
@@ -343,6 +350,7 @@ const COMMIT_THEME_RULES = [
   { theme: 'huangguoH5', test: /Huangguo H5 player|hgdjh6/i },
   { theme: 'huangguoWatchHosts', test: /newer watch hosts|dfyywnzli/i },
   { theme: 'huangguoPlayback', test: /encrypted playback|rotating domains/i },
+  { theme: 'av01Playlist', test: /init URLs 404|playlists are cut off|\/hls path/i },
   { theme: 'av01RateLimit', test: /HTTP 429|rate-limited segments/i },
   { theme: 'popupNoticeHold', test: /popup notices from closing early/i },
   { theme: 'av01SegmentResume', test: /resume truncated HLS|interrupted AV01/i },
