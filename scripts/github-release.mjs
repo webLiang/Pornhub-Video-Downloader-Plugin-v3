@@ -213,6 +213,13 @@ const THEME_HIGHLIGHTS = {
     ar: 'تم إصلاح تنزيلات AV01 بدقة 1080p التي كانت تتوقف بعد فشل عدد كبير من المقاطع. إذا قطع CDN مقطعاً كبيراً، يُحتفظ بالبايتات المستلمة ويُستكمل الطلب بـ Range. تتحدث السرعة والتقدم كل 300 مللي ثانية أثناء وصول المقطع.',
     hi: 'AV01 1080p डाउनलोड ठीक किया गया, जो कई सेगमेंट फेल होने पर रुक जाता था। CDN बड़ा सेगमेंट बीच में काट दे तो पहले से मिले बाइट रखे जाते हैं और Range से आगे जारी रहता है। सेगमेंट आते समय गति और प्रगति लगभग हर 300ms पर अपडेट होती है।',
   },
+  av01Wss: {
+    en: 'Fixed AV01 pages that failed with “Could not read video resources.” Detection follows the player’s current CDN. Videos that send segments over the page websocket are read from that page, including after the watch tab is closed.',
+    zh_CN: '修复 AV01 提示「无法读取视频资源」的问题。识别会跟随播放器当前的 CDN。通过页面 WebSocket 传分片的视频改为从播放页读取，关掉播放页后也能继续下。',
+    es: 'Se corrigieron las páginas de AV01 que fallaban con “Could not read video resources”. La detección sigue el CDN actual del reproductor. Los vídeos que envían segmentos por el websocket de la página se leen desde esa página, también si cierras la pestaña.',
+    ar: 'تم إصلاح صفحات AV01 التي كانت تفشل برسالة “Could not read video resources”. يتبع الاكتشاف شبكة CDN الحالية للمشغّل. الفيديوهات التي ترسل المقاطع عبر websocket الصفحة تُقرأ من تلك الصفحة، حتى بعد إغلاق تبويب المشاهدة.',
+    hi: 'AV01 पेज ठीक किए गए जो “Could not read video resources” दिखाकर फेल हो जाते थे। पहचान प्लेयर के मौजूदा CDN का अनुसरण करती है। पेज वेबसॉकेट से सेगमेंट भेजने वाले वीडियो उसी पेज से पढ़े जाते हैं, वॉच टैब बंद होने के बाद भी।',
+  },
   av01Njav: {
     en: 'Added download support for AV01 (av01.media) and NJAV (njav.com). Open a watch page; the download uses the same stream as the on-page player.',
     zh_CN: '新增 AV01（av01.media）和 NJAV（njav.com）下载支持。打开播放页即可，下载使用页面播放器同一路视频。',
@@ -326,7 +333,7 @@ const KEY_PREFIX_TO_THEME = [
  */
 const FILE_THEME_RULES = [
   { theme: 'taskCardActions', test: /src\/pages\/popup\/components\/DownloadTaskCard/ },
-  { theme: 'downloadTolerance', test: /downloadSettingsStorage/ },
+  // downloadSettingsStorage holds both tolerance and concurrency; map those from locale keys.
   { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
   { theme: 'missavRecentCdn', test: /sites\/missav\/extractPacked\.ts$/ },
   { theme: 'popupNoticeHold', test: /popup\/components\/Toast\.tsx$/ },
@@ -368,6 +375,8 @@ const COMMIT_THEME_RULES = [
   { theme: 'av01RateLimit', test: /HTTP 429|rate-limited segments/i },
   { theme: 'popupNoticeHold', test: /popup notices from closing early/i },
   { theme: 'av01SegmentResume', test: /resume truncated HLS|interrupted AV01/i },
+  { theme: 'downloadConcurrency', test: /simultaneous download limit/i },
+  { theme: 'av01Wss', test: /AV01 websocket transport|flow=3 segment/i },
   { theme: 'av01Njav', test: /add AV01 and NJAV downloads/i },
   { theme: 'popupResourceStatus', test: /popup resource status/i },
   { theme: 'huangdouHuangguo', test: /added support for Huangdou and Huangguo|新增黄豆 \/ 黄果站点/i },
