@@ -10,6 +10,7 @@ import downloadQueueStorage, {
 } from '@src/shared/storages/downloadQueueStorage';
 import downloadSettingsStorage, {
   isUseChannelFolderEnabled,
+  getMaxActiveTasks,
   getMaxMissingPercent,
   sanitizeDownloadSubdir,
 } from '@src/shared/storages/downloadSettingsStorage';
@@ -115,6 +116,7 @@ const Popup = () => {
   const [localSubdir, setLocalSubdir] = useState('');
   const [useChannelFolder, setUseChannelFolder] = useState(true);
   const [maxMissingPercent, setMaxMissingPercent] = useState(10);
+  const [maxActiveTasks, setMaxActiveTasks] = useState(6);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportingTasks, setExportingTasks] = useState<string[]>([]);
   const useChannelFolderRef = useRef(true);
@@ -338,6 +340,7 @@ const Popup = () => {
     downloadSettingsStorage.get().then(settings => {
       setLocalSubdir(settings.downloadSubdir ?? '');
       setMaxMissingPercent(getMaxMissingPercent(settings));
+      setMaxActiveTasks(getMaxActiveTasks(settings));
       const keepFolder = isUseChannelFolderEnabled(settings);
       useChannelFolderRef.current = keepFolder;
       setUseChannelFolder(keepFolder);
@@ -350,6 +353,7 @@ const Popup = () => {
       if (!snap) return;
       setLocalSubdir(snap.downloadSubdir ?? '');
       setMaxMissingPercent(getMaxMissingPercent(snap));
+      setMaxActiveTasks(getMaxActiveTasks(snap));
       const keepFolder = isUseChannelFolderEnabled(snap);
       if (keepFolder === useChannelFolderRef.current) return;
       useChannelFolderRef.current = keepFolder;
@@ -531,9 +535,13 @@ const Popup = () => {
   const handleResumeTask = (taskId: string) => {
     chrome.runtime
       .sendMessage({ type: 'download-queue-resume', taskId })
-      .then((response: { success?: boolean; error?: string } | undefined) => {
+      .then((response: { success?: boolean; error?: string; queued?: boolean } | undefined) => {
         if (response && response.success === false) {
           showError(translate('toastResumeFailed', response.error || translate('taskFailedUnknown')));
+          return;
+        }
+        if (response?.queued) {
+          showInfo(translate('toastResumeQueued'));
           return;
         }
         showInfo(translate('toastResuming'));
@@ -701,7 +709,7 @@ const Popup = () => {
               type="button"
               className="settings-summary"
               aria-label={translate('popupDownloadSettings')}
-              aria-describedby="settings-path-summary settings-tolerance-summary"
+              aria-describedby="settings-path-summary settings-concurrency-summary settings-tolerance-summary"
               aria-expanded={settingsOpen}
               aria-controls="download-settings-panel"
               onClick={() => setSettingsOpen(open => !open)}>
@@ -724,6 +732,9 @@ const Popup = () => {
                 className="settings-summary-path"
                 title={localSubdir || translate('popupDefaultFolder')}>
                 {localSubdir || translate('popupDefaultFolder')}
+              </span>
+              <span id="settings-concurrency-summary" className="settings-summary-concurrency">
+                {translate('popupConcurrencySummary', String(maxActiveTasks))}
               </span>
               <span id="settings-tolerance-summary" className="settings-summary-tolerance">
                 {maxMissingPercent
@@ -783,6 +794,37 @@ const Popup = () => {
                   onClick={handleChannelFolderToggle}>
                   <span className="toggle-switch-thumb" />
                 </button>
+              </div>
+              <div className="tolerance-setting-row">
+                <div className="channel-folder-copy">
+                  <label className="channel-folder-label" htmlFor="download-active-limit">
+                    {translate('downloadConcurrencyLabel')}
+                  </label>
+                  <span className="channel-folder-hint" id="download-concurrency-hint">
+                    {translate('downloadConcurrencyHint')}
+                  </span>
+                </div>
+                <select
+                  id="download-active-limit"
+                  className="tolerance-select"
+                  value={maxActiveTasks}
+                  aria-describedby="download-concurrency-hint"
+                  onChange={async event => {
+                    const value = Number(event.currentTarget.value);
+                    try {
+                      const saved = await downloadSettingsStorage.setMaxActiveTasks(value);
+                      setMaxActiveTasks(saved);
+                    } catch (error) {
+                      console.warn('[popup] save simultaneous download limit failed', error);
+                      showError(translate('toastSettingsFailed'));
+                    }
+                  }}>
+                  {[1, 2, 3, 4, 5, 6].map(value => (
+                    <option key={value} value={value}>
+                      {String(value)}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="tolerance-setting-row">
                 <div className="channel-folder-copy">
@@ -934,7 +976,7 @@ const Popup = () => {
             <div className="queue-header">
               <div className="queue-heading-group">
                 <span className="queue-title">{translate('queueTitle')}</span>
-                <span className="queue-limit">{translate('queueConcurrency')}</span>
+                <span className="queue-limit">{translate('queueConcurrency', String(maxActiveTasks))}</span>
               </div>
               <span className="queue-meta">
                 {translate('queueMetaDownloading', String(queueTasks.filter(t => t.status === 'downloading').length))} /{' '}

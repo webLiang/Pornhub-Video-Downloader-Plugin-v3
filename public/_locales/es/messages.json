@@ -292,8 +292,24 @@
     "message": "Reportar un error"
   },
   "queueConcurrency": {
-    "description": "queueConcurrency",
-    "message": "Hasta 6 a la vez"
+    "description": "Queue header, simultaneous download limit",
+    "message": "Hasta $1 a la vez"
+  },
+  "downloadConcurrencyLabel": {
+    "description": "Setting label for how many videos download at once",
+    "message": "Descargas simultáneas"
+  },
+  "downloadConcurrencyHint": {
+    "description": "Hint that extra videos wait until one finishes or fails",
+    "message": "El resto espera en la cola y empieza cuando una descarga termina o falla."
+  },
+  "popupConcurrencySummary": {
+    "description": "Collapsed settings summary for the simultaneous limit",
+    "message": "$1 a la vez"
+  },
+  "toastResumeQueued": {
+    "description": "Resume waited because the simultaneous limit is full",
+    "message": "En espera de un hueco de descarga"
   },
   "downloadToleranceLabel": {
     "description": "downloadToleranceLabel",

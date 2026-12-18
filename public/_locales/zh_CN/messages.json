@@ -292,8 +292,24 @@
     "message": "反馈问题"
   },
   "queueConcurrency": {
-    "description": "queueConcurrency",
-    "message": "最多同时 6 个"
+    "description": "Queue header, simultaneous download limit",
+    "message": "最多同时 $1 个"
+  },
+  "downloadConcurrencyLabel": {
+    "description": "Setting label for how many videos download at once",
+    "message": "同时下载数"
+  },
+  "downloadConcurrencyHint": {
+    "description": "Hint that extra videos wait until one finishes or fails",
+    "message": "多出来的任务会排队，当前任务完成或失败后自动开始下一个。"
+  },
+  "popupConcurrencySummary": {
+    "description": "Collapsed settings summary for the simultaneous limit",
+    "message": "同时 $1 个"
+  },
+  "toastResumeQueued": {
+    "description": "Resume waited because the simultaneous limit is full",
+    "message": "已加入队列，有空位后自动继续"
   },
   "downloadToleranceLabel": {
     "description": "downloadToleranceLabel",

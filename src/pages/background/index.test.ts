@@ -72,6 +72,7 @@ type MessageResult = {
   success?: boolean;
   id?: string;
   error?: string;
+  queued?: boolean;
 };
 
 /** Chrome APIs the partial-export test patches after the background loads. */
@@ -93,7 +94,8 @@ const fixture = vi.hoisted(() => ({
   tasks: [] as TaskRecord[],
   runners: [] as FakeRunner[],
   listener: null as MessageListener | null,
-  settings: { maxMissingPercent: 10 },
+  settings: { maxMissingPercent: 10, maxActiveTasks: undefined as number | undefined },
+  settingsListeners: [] as Array<() => void>,
   container: 'ts',
   addRecord: vi.fn().mockResolvedValue(undefined),
   removeOpfs: vi.fn().mockResolvedValue(undefined),
@@ -155,10 +157,24 @@ vi.mock('@src/shared/storages/downloadQueueStorage', () => ({
   },
 }));
 vi.mock('@src/shared/storages/downloadSettingsStorage', () => ({
-  default: { get: async () => fixture.settings },
+  default: {
+    get: async () => fixture.settings,
+    subscribe: (listener: () => void) => {
+      fixture.settingsListeners.push(listener);
+      return () => {
+        fixture.settingsListeners = fixture.settingsListeners.filter(item => item !== listener);
+      };
+    },
+  },
   getDownloadSubdir: async () => '',
   getMaxMissingPercent: (settings: { maxMissingPercent?: number } = fixture.settings) =>
     settings.maxMissingPercent ?? 10,
+  /** Mirror the 1–6 clamp so queue tests can change the saved limit. */
+  getMaxActiveTasks: (settings: { maxActiveTasks?: number } = fixture.settings) => {
+    const value = settings.maxActiveTasks;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 6;
+    return Math.min(6, Math.max(1, Math.round(value)));
+  },
   withDownloadSubdir: (basename: string) => basename,
 }));
 vi.mock('@src/shared/utils/downloadFilenameFix', () => ({
@@ -205,7 +221,8 @@ beforeEach(async () => {
   fixture.tasks = [];
   fixture.runners = [];
   fixture.listener = null;
-  fixture.settings = { maxMissingPercent: 10 };
+  fixture.settings = { maxMissingPercent: 10, maxActiveTasks: undefined };
+  fixture.settingsListeners = [];
   fixture.container = 'ts';
   fixture.addRecord.mockClear();
   fixture.removeOpfs.mockClear();
@@ -411,5 +428,95 @@ describe('download queue recovery integration', () => {
     expect(fixture.tasks).toHaveLength(0);
     expect((await message({ type: 'download-queue-resume', taskId: id }))?.success).toBe(false);
     expect(runner.resume).not.toHaveBeenCalled();
+  });
+
+  test('keeps later videos queued until the active one finishes when the limit is 1', async () => {
+    fixture.settings.maxActiveTasks = 1;
+    const first = await enqueue();
+    await message({
+      type: 'download-queue-enqueue',
+      url: 'https://cdn.example.test/other.m3u8',
+      fileName: 'other',
+      format: 'm3u8',
+    });
+    expect(fixture.tasks.map(task => task.status)).toEqual(['downloading', 'queued']);
+    expect(fixture.runners).toHaveLength(1);
+    first.runner.options.onComplete({ fileName: 'sample.ts' });
+    await flush();
+    expect(fixture.tasks).toEqual([expect.objectContaining({ id: 'task-2', status: 'downloading' })]);
+    expect(fixture.runners).toHaveLength(2);
+  });
+
+  test('starts the next video after the active download fails', async () => {
+    fixture.settings.maxActiveTasks = 1;
+    const first = await enqueue();
+    await message({
+      type: 'download-queue-enqueue',
+      url: 'https://cdn.example.test/other.m3u8',
+      fileName: 'other',
+      format: 'm3u8',
+    });
+    first.runner.options.onError('Network down');
+    await flush();
+    expect(fixture.tasks[0]).toMatchObject({ id: 'task-1', status: 'error' });
+    expect(fixture.tasks[1]).toMatchObject({ id: 'task-2', status: 'downloading' });
+  });
+
+  test('starts the next video when a partial download fails and stays paused', async () => {
+    fixture.settings.maxActiveTasks = 1;
+    const first = await enqueue();
+    await message({
+      type: 'download-queue-enqueue',
+      url: 'https://cdn.example.test/other.m3u8',
+      fileName: 'other',
+      format: 'm3u8',
+    });
+    first.runner.options.onProgress({ progress: 40, finishNum: 4, targetSegment: 10, errorNum: 1 });
+    first.runner.options.onError('Segment failed');
+    await flush();
+    expect(fixture.tasks[0]).toMatchObject({ id: 'task-1', status: 'paused' });
+    expect(fixture.tasks[1]).toMatchObject({ id: 'task-2', status: 'downloading' });
+    expect(first.runner.destroy).not.toHaveBeenCalled();
+  });
+
+  test('resumes a paused video after the active download finishes when the limit is full', async () => {
+    fixture.settings.maxActiveTasks = 1;
+    const first = await enqueue();
+    await message({
+      type: 'download-queue-enqueue',
+      url: 'https://cdn.example.test/other.m3u8',
+      fileName: 'other',
+      format: 'm3u8',
+    });
+    expect((await message({ type: 'download-queue-pause', taskId: first.id }))?.success).toBe(true);
+    await flush();
+    expect(fixture.tasks.find(task => task.id === 'task-2')?.status).toBe('downloading');
+    expect(await message({ type: 'download-queue-resume', taskId: first.id })).toMatchObject({
+      success: true,
+      queued: true,
+    });
+    expect(first.runner.resume).not.toHaveBeenCalled();
+    expect(fixture.tasks.find(task => task.id === first.id)?.status).toBe('queued');
+    fixture.runners[1].options.onComplete({ fileName: 'other.ts' });
+    await flush();
+    expect(first.runner.resume).toHaveBeenCalledOnce();
+    expect(fixture.tasks.find(task => task.id === first.id)?.status).toBe('downloading');
+  });
+
+  test('starts waiting videos when the simultaneous limit increases', async () => {
+    fixture.settings.maxActiveTasks = 1;
+    await enqueue();
+    await message({
+      type: 'download-queue-enqueue',
+      url: 'https://cdn.example.test/other.m3u8',
+      fileName: 'other',
+      format: 'm3u8',
+    });
+    expect(fixture.runners).toHaveLength(1);
+    fixture.settings.maxActiveTasks = 2;
+    fixture.settingsListeners.forEach(listener => listener());
+    await flush();
+    expect(fixture.runners).toHaveLength(2);
+    expect(fixture.tasks.every(task => task.status === 'downloading')).toBe(true);
   });
 });

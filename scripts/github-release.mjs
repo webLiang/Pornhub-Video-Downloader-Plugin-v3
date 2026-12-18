@@ -45,6 +45,13 @@ const THEME_HIGHLIGHTS = {
     ar: 'أُعيد تصميم النافذة: شريط إعدادات التنزيل (المجلد + نسبة التسامح)، قائمة جودات مع تنزيل ونسخ لكل عنصر، اسم ملف قابل للتعديل، وحالة فارغة أوضح. تُظهر القائمة أنه يمكن تشغيل حتى 6 تنزيلات معاً.',
     hi: 'पॉपअप नया रूप: डाउनलोड सेटिंग बार (फ़ोल्डर + टॉलरेंस सारांश), हर आइटम पर Download/Copy के साथ क्वालिटी सूची, क्लिक करके फ़ाइल नाम, और कोई वीडियो न मिलने पर साफ़ खाली स्थिति। कतार में एक साथ अधिकतम 6 डाउनलोड दिखते हैं।',
   },
+  downloadConcurrency: {
+    en: 'Download settings can limit simultaneous videos from 1 to 6. Extra videos wait in the queue and start when a download finishes or fails.',
+    zh_CN: '下载设置可把同时下载数改成 1 到 6。多出来的任务会排队，当前任务完成或失败后自动开始下一个。',
+    es: 'Los ajustes permiten de 1 a 6 descargas a la vez. El resto espera en la cola y empieza cuando una descarga termina o falla.',
+    ar: 'تتيح الإعدادات تحديد التنزيلات المتزامنة من 1 إلى 6. تنتظر المهام الإضافية حتى ينتهي تنزيل أو يفشل.',
+    hi: 'सेटिंग में एक साथ 1 से 6 डाउनलोड चुने जा सकते हैं। बाकी कतार में रहते हैं और एक के पूरा होने या विफल होने पर शुरू होते हैं।',
+  },
   downloadTolerance: {
     en: 'Download settings include missing-segment tolerance for HLS: complete-only, or allow 1% / 5% / 10% missing segments so a new task can still finish when a few segments fail.',
     zh_CN: '下载设置可选择 HLS 缺段容忍：仅完整文件，或允许 1% / 5% / 10% 分片缺失，新任务在少量分片失败时仍可完成。',
@@ -233,7 +240,11 @@ const KEY_TO_THEME = {
   popupSupportStar: 'popupGithubCta',
   popupSupportBug: 'popupGithubCta',
   queueTitle: 'popupRedesign',
-  queueConcurrency: 'popupRedesign',
+  queueConcurrency: 'downloadConcurrency',
+  downloadConcurrencyLabel: 'downloadConcurrency',
+  downloadConcurrencyHint: 'downloadConcurrency',
+  popupConcurrencySummary: 'downloadConcurrency',
+  toastResumeQueued: 'downloadConcurrency',
   popupDownloadSettings: 'popupRedesign',
   popupDefaultFolder: 'popupRedesign',
   popupFilenameEditHint: 'popupRedesign',
@@ -281,6 +292,9 @@ const KEY_TO_THEME = {
  * Longest matching prefix wins so taskActionSavePartial maps before taskAction.
  */
 const KEY_PREFIX_TO_THEME = [
+  { prefix: 'downloadConcurrency', theme: 'downloadConcurrency' },
+  { prefix: 'popupConcurrency', theme: 'downloadConcurrency' },
+  { prefix: 'toastResumeQueued', theme: 'downloadConcurrency' },
   { prefix: 'downloadTolerance', theme: 'downloadTolerance' },
   { prefix: 'popupTolerance', theme: 'downloadTolerance' },
   { prefix: 'popupStrict', theme: 'downloadTolerance' },
@@ -302,7 +316,7 @@ const KEY_PREFIX_TO_THEME = [
   { prefix: 'popupResources', theme: 'popupResourceStatus' },
   { prefix: 'popupNoResources', theme: 'popupRedesign' },
   { prefix: 'popupFilename', theme: 'popupRedesign' },
-  { prefix: 'queueConcurrency', theme: 'popupRedesign' },
+  { prefix: 'queueConcurrency', theme: 'downloadConcurrency' },
 ];
 
 /**

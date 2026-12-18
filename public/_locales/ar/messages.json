@@ -292,8 +292,24 @@
     "message": "الإبلاغ عن مشكلة"
   },
   "queueConcurrency": {
-    "description": "queueConcurrency",
-    "message": "حتى 6 بالتزامن"
+    "description": "Queue header, simultaneous download limit",
+    "message": "حتى $1 بالتزامن"
+  },
+  "downloadConcurrencyLabel": {
+    "description": "Setting label for how many videos download at once",
+    "message": "التنزيلات المتزامنة"
+  },
+  "downloadConcurrencyHint": {
+    "description": "Hint that extra videos wait until one finishes or fails",
+    "message": "تنتظر المهام الإضافية في قائمة الانتظار حتى ينتهي تنزيل أو يفشل."
+  },
+  "popupConcurrencySummary": {
+    "description": "Collapsed settings summary for the simultaneous limit",
+    "message": "$1 معاً"
+  },
+  "toastResumeQueued": {
+    "description": "Resume waited because the simultaneous limit is full",
+    "message": "بانتظار توفر مكان للتنزيل"
   },
   "downloadToleranceLabel": {
     "description": "downloadToleranceLabel",

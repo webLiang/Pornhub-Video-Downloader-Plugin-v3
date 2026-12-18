@@ -18,6 +18,7 @@ import downloadQueueStorage, {
 } from '@src/shared/storages/downloadQueueStorage';
 import downloadSettingsStorage, {
   getDownloadSubdir,
+  getMaxActiveTasks,
   getMaxMissingPercent,
   withDownloadSubdir,
 } from '@src/shared/storages/downloadSettingsStorage';
@@ -50,21 +51,25 @@ function addHistoryRecord(task: DownloadTask, finalName: string, result?: any): 
 }
 
 // ---------------------------------------------------------------------------
-// Multi-task download manager (max 6 concurrent + persistent wait queue)
+// Multi-task download manager (1–6 concurrent videos + persistent wait queue)
 // ---------------------------------------------------------------------------
-
-const MAX_ACTIVE_TASKS = 6;
 
 type ActiveRunner = { kind: 'm3u8'; instance: any } | { kind: 'mp4'; instance: MP4Downloader };
 
 const activeRunners = new Map<string, ActiveRunner>();
 /** Paused tasks keep downloader instances until resume or delete */
 const pausedRunners = new Map<string, ActiveRunner>();
+/** Tasks passed to startTask before their runner is stored in activeRunners. */
+const startingIds = new Set<string>();
+/** Tasks leaving the active set while storage is still catching up. */
+const settlingIds = new Set<string>();
 const partialSaves = new Set<string>();
 const taskOperations = new Map<string, Promise<void>>();
 /** SW-restart recovery for tasks stuck in Save As / chrome.downloads write phase */
 const awaitingSaveRecoveries = new Map<string, { listener: (delta: chrome.downloads.DownloadDelta) => void }>();
 let scheduling = false;
+/** A schedule() call arrived while a pass was already reading the queue. */
+let scheduleAgain = false;
 const downloadSpeedTracker = new DownloadSpeedTracker();
 
 /** True when the task is waiting on chrome.downloads (incl. Save As), not fetching media. */
@@ -282,6 +287,11 @@ function handleExtFetchText(
 // Resume wait queue when background SW wakes or restarts
 schedule();
 
+/** Raising the simultaneous limit should start queued videos without waiting for another event. */
+downloadSettingsStorage.subscribe(() => {
+  schedule();
+});
+
 async function cancelAllByKind(kind: ActiveRunner['kind']) {
   const ids = [...activeRunners.entries()].filter(([, r]) => r.kind === kind).map(([id]) => id);
   await Promise.allSettled(ids.map(id => deleteTaskAndPurge(id)));
@@ -302,6 +312,8 @@ function clearAwaitingSaveRecovery(taskId: string): void {
 async function deleteTaskAndPurge(taskId: string) {
   clearAwaitingSaveRecovery(taskId);
   partialSaves.delete(taskId);
+  startingIds.delete(taskId);
+  settlingIds.delete(taskId);
   const runner = activeRunners.get(taskId) || pausedRunners.get(taskId);
   if (runner) {
     try {
@@ -434,6 +446,114 @@ async function handleQueuePause(message: any, sendResponse: (response?: any) => 
   }
 }
 
+/**
+ * Count videos that currently occupy a download slot.
+ * Paused and failed tasks are excluded so the queue can start the next one.
+ */
+function occupiedSlotCount(tasks: DownloadTask[]): number {
+  const ids = new Set<string>();
+  for (const task of tasks) {
+    if (task.status === 'downloading' && !settlingIds.has(task.id)) ids.add(task.id);
+  }
+  for (const id of activeRunners.keys()) {
+    if (!settlingIds.has(id)) ids.add(id);
+  }
+  for (const id of startingIds) ids.add(id);
+  return ids.size;
+}
+
+/**
+ * Drop a task from the active set, persist the terminal state, then fill the free slot.
+ * settlingIds stops a concurrent schedule from restarting that same download mid-update.
+ */
+function settleTask(taskId: string, persist: () => Promise<unknown>): void {
+  settlingIds.add(taskId);
+  activeRunners.delete(taskId);
+  void persist().finally(() => {
+    settlingIds.delete(taskId);
+    schedule();
+  });
+}
+
+/**
+ * Continue a paused downloader that is already in memory.
+ * Used for an immediate resume and for a queued resume once a slot opens.
+ */
+async function continuePausedTask(task: DownloadTask): Promise<void> {
+  const runner = pausedRunners.get(task.id);
+  if (!runner || task.partialExport || isAwaitingSave(task) || partialSaves.has(task.id)) return;
+  pausedRunners.delete(task.id);
+  await downloadQueueStorage.updateTask(task.id, {
+    status: 'downloading',
+    error: undefined,
+    retriesExhausted: false,
+    retryAttempt: 0,
+  });
+  activeRunners.set(task.id, runner);
+
+  if (runner.kind === 'm3u8') {
+    (runner.instance as any).resume();
+    return;
+  }
+
+  const downloadSubdir = await getDownloadSubdir();
+  void runner.instance.start({
+    url: task.url,
+    fileName: task.fileName || 'video',
+    headers: task.headers,
+    opfsFileName: task.opfsCacheFileName,
+    resumeFromByte: task.cachedBytes || 0,
+    downloadSubdir,
+    onProgress: (data: any) => {
+      const progress = data.progress >= 0 ? data.progress : 0;
+      const patch: Partial<DownloadTask> = {
+        progress,
+        finishNum: data.isFileDownloading ? 1 : 0,
+        targetSegment: 1,
+        errorNum: 0,
+        isFileDownloading: data.isFileDownloading,
+        fileDownloadProgress: data.isFileDownloading ? data.progress : undefined,
+        cachedBytes: data.bytesReceived,
+      };
+      if (typeof data.chromeDownloadId === 'number') {
+        patch.chromeDownloadId = data.chromeDownloadId;
+      }
+      downloadQueueStorage.updateTask(
+        task.id,
+        buildProgressPatch({
+          taskId: task.id,
+          fetchedBytes: data.bytesReceived || 0,
+          hideSpeed: data.isFileDownloading,
+          patch,
+        }),
+      );
+    },
+    onComplete: (data: any) => {
+      clearAwaitingSaveRecovery(task.id);
+      const finalName = data.fileName || task.fileName || 'video';
+      addHistoryRecord(task, finalName);
+      pausedRunners.delete(task.id);
+      settleTask(task.id, () => downloadQueueStorage.removeTask(task.id));
+      chrome.runtime
+        .sendMessage({ type: 'download-task-complete', taskId: task.id, fileName: finalName })
+        .catch(() => {});
+    },
+    onError: (error: string) => {
+      clearAwaitingSaveRecovery(task.id);
+      pausedRunners.delete(task.id);
+      settleTask(task.id, () =>
+        downloadQueueStorage.updateTask(task.id, {
+          status: 'error',
+          error,
+          isFileDownloading: false,
+          chromeDownloadId: undefined,
+        }),
+      );
+      chrome.runtime.sendMessage({ type: 'download-task-error', taskId: task.id, error }).catch(() => {});
+    },
+  });
+}
+
 async function handleQueueResume(message: any, sendResponse: (response?: any) => void) {
   try {
     const taskId = message.taskId;
@@ -460,76 +580,23 @@ async function handleQueueResume(message: any, sendResponse: (response?: any) =>
       sendResponse({ success: false, error: 'Resume unavailable (reload clears in-memory runners)' });
       return;
     }
-    pausedRunners.delete(taskId);
-    await downloadQueueStorage.updateTask(taskId, {
-      status: 'downloading',
-      error: undefined,
-      retriesExhausted: false,
-      retryAttempt: 0,
-    });
-    activeRunners.set(taskId, runner);
-
-    if (runner.kind === 'm3u8') {
-      (runner.instance as any).resume();
-    } else {
-      const downloadSubdir = await getDownloadSubdir();
-      void runner.instance.start({
-        url: task.url,
-        fileName: task.fileName || 'video',
-        headers: task.headers,
-        opfsFileName: task.opfsCacheFileName,
-        resumeFromByte: task.cachedBytes || 0,
-        downloadSubdir,
-        onProgress: (data: any) => {
-          const progress = data.progress >= 0 ? data.progress : 0;
-          const patch: Partial<DownloadTask> = {
-            progress,
-            finishNum: data.isFileDownloading ? 1 : 0,
-            targetSegment: 1,
-            errorNum: 0,
-            isFileDownloading: data.isFileDownloading,
-            fileDownloadProgress: data.isFileDownloading ? data.progress : undefined,
-            cachedBytes: data.bytesReceived,
-          };
-          if (typeof data.chromeDownloadId === 'number') {
-            patch.chromeDownloadId = data.chromeDownloadId;
-          }
-          downloadQueueStorage.updateTask(
-            task.id,
-            buildProgressPatch({
-              taskId: task.id,
-              fetchedBytes: data.bytesReceived || 0,
-              hideSpeed: data.isFileDownloading,
-              patch,
-            }),
-          );
-        },
-        onComplete: (data: any) => {
-          clearAwaitingSaveRecovery(task.id);
-          const finalName = data.fileName || task.fileName || 'video';
-          addHistoryRecord(task, finalName);
-          downloadQueueStorage.removeTask(task.id);
-          activeRunners.delete(task.id);
-          pausedRunners.delete(task.id);
-          chrome.runtime
-            .sendMessage({ type: 'download-task-complete', taskId: task.id, fileName: finalName })
-            .catch(() => {});
-          schedule();
-        },
-        onError: (error: string) => {
-          clearAwaitingSaveRecovery(task.id);
-          downloadQueueStorage.updateTask(task.id, {
-            status: 'error',
-            error,
-            isFileDownloading: false,
-            chromeDownloadId: undefined,
-          });
-          activeRunners.delete(task.id);
-          pausedRunners.delete(task.id);
-          chrome.runtime.sendMessage({ type: 'download-task-error', taskId: task.id, error }).catch(() => {});
-          schedule();
-        },
+    const [settings, latest] = await Promise.all([downloadSettingsStorage.get(), downloadQueueStorage.get()]);
+    // Reserve before any further await so two resumes cannot both pass a limit of 1.
+    if (occupiedSlotCount(latest.tasks) >= getMaxActiveTasks(settings)) {
+      await downloadQueueStorage.updateTask(taskId, {
+        status: 'queued',
+        error: undefined,
+        retriesExhausted: false,
+        retryAttempt: 0,
       });
+      sendResponse({ success: true, queued: true });
+      return;
+    }
+    startingIds.add(taskId);
+    try {
+      await continuePausedTask(task);
+    } finally {
+      startingIds.delete(taskId);
     }
     sendResponse({ success: true });
     schedule();
@@ -831,98 +898,127 @@ async function recoverAwaitingSave(task: DownloadTask): Promise<void> {
   await failAwaitingSaveTask(task, 'Save interrupted; cached file missing');
 }
 
+/** Fill free download slots from the persistent queue, up to the saved simultaneous limit. */
 function schedule() {
-  if (scheduling) return;
+  if (scheduling) {
+    scheduleAgain = true;
+    return;
+  }
   scheduling = true;
-  Promise.resolve()
-    .then(async () => {
-      const state = await downloadQueueStorage.get();
-      const tasks = state.tasks || [];
-
-      const taskIds = new Set(tasks.map(t => t.id));
-      for (const id of pausedRunners.keys()) {
-        if (!taskIds.has(id)) pausedRunners.delete(id);
-      }
-      for (const id of awaitingSaveRecoveries.keys()) {
-        if (!taskIds.has(id)) clearAwaitingSaveRecovery(id);
-      }
-
-      // SW restart: tasks in Save As / write phase must NOT be requeued as full downloads
-      const awaitingSaveOrphans = tasks.filter(
-        t =>
-          t.status === 'downloading' &&
-          isAwaitingSave(t) &&
-          !activeRunners.has(t.id) &&
-          !pausedRunners.has(t.id) &&
-          !awaitingSaveRecoveries.has(t.id),
-      );
-      for (const t of awaitingSaveOrphans) {
-        recoverAwaitingSave(t).catch(err => {
-          console.error('[background] recoverAwaitingSave error:', err);
-        });
-      }
-
-      // SW restart drops in-memory runners for downloading tasks in storage
-      // Revert orphan "downloading" rows (fetch phase only) to queued so the queue does not stall
-      const staleDownloading = tasks.filter(
-        t => t.status === 'downloading' && !isAwaitingSave(t) && !activeRunners.has(t.id) && !pausedRunners.has(t.id),
-      );
-
-      if (staleDownloading.length) {
-        await Promise.allSettled(
-          staleDownloading.map(t =>
-            downloadQueueStorage.updateTask(t.id, {
-              status: 'queued',
-              startedAt: undefined,
-              isFileDownloading: false,
-              fileDownloadProgress: undefined,
-              chromeDownloadId: undefined,
-            }),
-          ),
-        );
-      }
-
-      const refreshed = (await downloadQueueStorage.get()).tasks || [];
-      const downloading = refreshed.filter(t => t.status === 'downloading');
-      const queued = refreshed
-        .filter(t => t.status === 'queued')
-        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
-      // Do not delete activeRunners based on storage downloading list alone.
-      // Storage and memory can briefly diverge; premature delete breaks pause/delete runner lookup
-      // while M3U8Downloader still runs. Release runners in onComplete/onError/pause/delete.
-
-      let activeCount = downloading.length;
-      for (const task of queued) {
-        if (activeCount >= MAX_ACTIVE_TASKS) break;
-        activeCount += 1;
-        startTask(task).catch(err => {
-          console.error('[background] startTask error:', err);
-        });
-      }
+  void runSchedulePass()
+    .catch(error => {
+      console.error('[background] schedule error:', error);
     })
     .finally(() => {
       scheduling = false;
+      if (!scheduleAgain) return;
+      scheduleAgain = false;
+      schedule();
     });
 }
 
+/** One scheduler pass: recover orphans, then start the oldest queued videos that fit. */
+async function runSchedulePass() {
+  const state = await downloadQueueStorage.get();
+  const tasks = state.tasks || [];
+
+  const taskIds = new Set(tasks.map(t => t.id));
+  for (const id of pausedRunners.keys()) {
+    if (!taskIds.has(id)) pausedRunners.delete(id);
+  }
+  for (const id of awaitingSaveRecoveries.keys()) {
+    if (!taskIds.has(id)) clearAwaitingSaveRecovery(id);
+  }
+
+  // SW restart: tasks in Save As / write phase must NOT be requeued as full downloads
+  const awaitingSaveOrphans = tasks.filter(
+    t =>
+      t.status === 'downloading' &&
+      isAwaitingSave(t) &&
+      !activeRunners.has(t.id) &&
+      !pausedRunners.has(t.id) &&
+      !awaitingSaveRecoveries.has(t.id),
+  );
+  for (const t of awaitingSaveOrphans) {
+    recoverAwaitingSave(t).catch(err => {
+      console.error('[background] recoverAwaitingSave error:', err);
+    });
+  }
+
+  // SW restart drops in-memory runners for downloading tasks in storage.
+  // Revert orphan "downloading" rows (fetch phase only) to queued so the queue does not stall.
+  const staleDownloading = tasks.filter(
+    t =>
+      t.status === 'downloading' &&
+      !settlingIds.has(t.id) &&
+      !startingIds.has(t.id) &&
+      !isAwaitingSave(t) &&
+      !activeRunners.has(t.id) &&
+      !pausedRunners.has(t.id),
+  );
+
+  if (staleDownloading.length) {
+    await Promise.allSettled(
+      staleDownloading.map(t =>
+        downloadQueueStorage.updateTask(t.id, {
+          status: 'queued',
+          startedAt: undefined,
+          isFileDownloading: false,
+          fileDownloadProgress: undefined,
+          chromeDownloadId: undefined,
+        }),
+      ),
+    );
+  }
+
+  const [refreshedState, settings] = await Promise.all([downloadQueueStorage.get(), downloadSettingsStorage.get()]);
+  const refreshed = refreshedState.tasks || [];
+  const queued = refreshed.filter(t => t.status === 'queued').sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const maxActive = getMaxActiveTasks(settings);
+
+  // Do not delete activeRunners based on storage downloading list alone.
+  // Storage and memory can briefly diverge; premature delete breaks pause/delete runner lookup
+  // while M3U8Downloader still runs. Release runners in onComplete/onError/pause/delete.
+
+  let occupied = occupiedSlotCount(refreshed);
+  for (const task of queued) {
+    if (occupied >= maxActive) break;
+    if (activeRunners.has(task.id) || startingIds.has(task.id) || settlingIds.has(task.id)) continue;
+    occupied += 1;
+    void startTask(task).catch(err => {
+      console.error('[background] startTask error:', err);
+    });
+  }
+}
+
+/**
+ * Start one queued video, or continue its paused runner when the user asked to resume into the queue.
+ */
 async function startTask(task: DownloadTask) {
-  // Guard: skip if already running
-  if (activeRunners.has(task.id)) return;
+  if (activeRunners.has(task.id) || startingIds.has(task.id) || settlingIds.has(task.id)) return;
+  startingIds.add(task.id);
+  try {
+    if (pausedRunners.has(task.id)) {
+      await continuePausedTask(task);
+      return;
+    }
 
-  downloadSpeedTracker.clear(task.id);
-  await downloadQueueStorage.updateTask(task.id, {
-    status: 'downloading',
-    startedAt: Date.now(),
-    error: undefined,
-    isFileDownloading: false,
-    chromeDownloadId: undefined,
-  });
+    downloadSpeedTracker.clear(task.id);
+    await downloadQueueStorage.updateTask(task.id, {
+      status: 'downloading',
+      startedAt: Date.now(),
+      error: undefined,
+      isFileDownloading: false,
+      chromeDownloadId: undefined,
+    });
 
-  if (task.format === 'm3u8') {
-    await startM3u8Task(task);
-  } else {
-    await startMp4Task(task);
+    if (task.format === 'm3u8') {
+      await startM3u8Task(task);
+    } else {
+      await startMp4Task(task);
+    }
+  } finally {
+    startingIds.delete(task.id);
   }
 }
 
@@ -972,18 +1068,20 @@ async function startM3u8Task(task: DownloadTask) {
       clearAwaitingSaveRecovery(task.id);
       partialSaves.delete(task.id);
       const runner = activeRunners.get(task.id) || pausedRunners.get(task.id);
-      activeRunners.delete(task.id);
-      if (runner) pausedRunners.set(task.id, runner);
-      void downloadQueueStorage
-        .updateTask(task.id, {
+      // Keep the runner for a partial failure so the user can resume it later.
+      // A hard failure still frees the slot; the row stays in the list as error.
+      if (runner && latestProgress.finishNum) pausedRunners.set(task.id, runner);
+      else pausedRunners.delete(task.id);
+      downloadSpeedTracker.clear(task.id);
+      settleTask(task.id, () =>
+        downloadQueueStorage.updateTask(task.id, {
           status: latestProgress.finishNum ? 'paused' : 'error',
           error,
           isFileDownloading: false,
           chromeDownloadId: undefined,
           downloadSpeed: undefined,
-        })
-        .then(schedule);
-      downloadSpeedTracker.clear(task.id);
+        }),
+      );
       chrome.runtime.sendMessage({ type: 'download-task-error', taskId: task.id, error }).catch(() => {});
     },
     onComplete: (data: any) => {
@@ -992,15 +1090,14 @@ async function startM3u8Task(task: DownloadTask) {
       partialSaves.delete(task.id);
       const finalName = data.fileName || task.fileName || 'video';
       addHistoryRecord({ ...task, ...latestProgress }, finalName, data);
-      void downloadQueueStorage.removeTask(task.id).then(schedule);
       try {
         downloader.destroy();
       } catch {
         // ignore
       }
-      activeRunners.delete(task.id);
       pausedRunners.delete(task.id);
       downloadSpeedTracker.clear(task.id);
+      settleTask(task.id, () => downloadQueueStorage.removeTask(task.id));
       chrome.runtime
         .sendMessage({
           type: 'download-task-complete',
@@ -1067,24 +1164,24 @@ async function startMp4Task(task: DownloadTask) {
       clearAwaitingSaveRecovery(task.id);
       const finalName = data.fileName || task.fileName || 'video';
       addHistoryRecord(task, finalName);
-      downloadQueueStorage.removeTask(task.id);
-      activeRunners.delete(task.id);
+      pausedRunners.delete(task.id);
+      settleTask(task.id, () => downloadQueueStorage.removeTask(task.id));
       chrome.runtime
         .sendMessage({ type: 'download-task-complete', taskId: task.id, fileName: finalName })
         .catch(() => {});
-      schedule();
     },
     onError: (error: string) => {
       clearAwaitingSaveRecovery(task.id);
-      downloadQueueStorage.updateTask(task.id, {
-        status: 'error',
-        error,
-        isFileDownloading: false,
-        chromeDownloadId: undefined,
-      });
-      activeRunners.delete(task.id);
+      pausedRunners.delete(task.id);
+      settleTask(task.id, () =>
+        downloadQueueStorage.updateTask(task.id, {
+          status: 'error',
+          error,
+          isFileDownloading: false,
+          chromeDownloadId: undefined,
+        }),
+      );
       chrome.runtime.sendMessage({ type: 'download-task-error', taskId: task.id, error }).catch(() => {});
-      schedule();
     },
   });
 }

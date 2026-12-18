@@ -1604,7 +1604,8 @@ dialog {
 
 .settings-symbol,
 .settings-chevron,
-.settings-summary-tolerance {
+.settings-summary-tolerance,
+.settings-summary-concurrency {
   flex-shrink: 0;
 }
 
@@ -1616,7 +1617,8 @@ dialog {
   white-space: nowrap;
 }
 
-.settings-summary-tolerance {
+.settings-summary-tolerance,
+.settings-summary-concurrency {
   white-space: nowrap;
 }
 

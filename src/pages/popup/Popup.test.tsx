@@ -36,7 +36,7 @@ const fixture = vi.hoisted(() => {
     targetSegment: 100,
     errorNum: 1,
   };
-  const settings = { downloadSubdir: '', useChannelFolder: true, maxMissingPercent: 10 };
+  const settings = { downloadSubdir: '', useChannelFolder: true, maxMissingPercent: 10, maxActiveTasks: 6 };
   const subscribe = () => () => {};
   return {
     videoInfos: [] as Array<{ videoUrl: string; quality: string; format: 'm3u8'; title: string }>,
@@ -55,6 +55,11 @@ const fixture = vi.hoisted(() => {
         settings.maxMissingPercent = value;
         return value;
       }),
+      setMaxActiveTasks: vi.fn(async (value: number) => {
+        const next = Math.min(6, Math.max(1, Math.round(value)));
+        settings.maxActiveTasks = next;
+        return next;
+      }),
     },
     sendMessage: vi.fn(async () => ({ success: true })),
     tabMessage: vi.fn(),
@@ -67,12 +72,21 @@ vi.mock('@src/shared/storages/downloadSettingsStorage', () => ({
   default: fixture.settings,
   isUseChannelFolderEnabled: () => true,
   getMaxMissingPercent: (settings: { maxMissingPercent: number }) => settings.maxMissingPercent,
+  getMaxActiveTasks: (settings?: { maxActiveTasks?: number }) => {
+    const value = settings?.maxActiveTasks;
+    return typeof value === 'number' && Number.isFinite(value) ? Math.min(6, Math.max(1, Math.round(value))) : 6;
+  },
   sanitizeDownloadSubdir: (value: string) => value,
 }));
 
 beforeEach(() => {
   fixture.videoInfos = [];
-  Object.assign(fixture.settingsValue, { downloadSubdir: '', useChannelFolder: true, maxMissingPercent: 10 });
+  Object.assign(fixture.settingsValue, {
+    downloadSubdir: '',
+    useChannelFolder: true,
+    maxMissingPercent: 10,
+    maxActiveTasks: 6,
+  });
   vi.stubGlobal('chrome', {
     runtime: {
       getManifest: () => ({ version: '1.6.2' }),
@@ -97,6 +111,7 @@ beforeEach(() => {
     );
   fixture.settings.setDownloadSubdir.mockClear();
   fixture.settings.setMaxMissingPercent.mockClear();
+  fixture.settings.setMaxActiveTasks.mockClear();
 });
 
 afterEach(() => {
@@ -130,6 +145,9 @@ describe('popup recovery integration', () => {
     const select = await waitFor(() => view.getByRole('combobox', { name: 'Allowed missing segments' }));
     fireEvent.change(select, { target: { value: '0' } });
     await waitFor(() => expect(fixture.settings.setMaxMissingPercent).toHaveBeenCalledWith(0));
+    fireEvent.change(view.getByRole('combobox', { name: 'Simultaneous downloads' }), { target: { value: '1' } });
+    await waitFor(() => expect(fixture.settings.setMaxActiveTasks).toHaveBeenCalledWith(1));
+    expect(view.getByText('Up to 1 at once')).toBeTruthy();
     expect(view.queryByText('New version 1.6.1')).toBeNull();
   });
 

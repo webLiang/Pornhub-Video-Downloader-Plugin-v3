@@ -15,18 +15,39 @@ export type DownloadSettings = {
   useChannelFolder: boolean;
   /** Maximum missing HLS segment percentage accepted after retries (0 means strict). */
   maxMissingPercent: number;
+  /**
+   * How many videos may download at the same time.
+   * Extra tasks stay queued until one finishes or fails. Clamped to 1–6.
+   */
+  maxActiveTasks: number;
 };
+
+/** Fewest videos allowed to download at once. One means a strict queue. */
+export const MIN_ACTIVE_TASKS = 1;
+/** Most videos allowed to download at once. Matches the previous fixed limit. */
+export const MAX_ACTIVE_TASKS = 6;
 
 const DEFAULTS: DownloadSettings = {
   downloadSubdir: '',
   useChannelFolder: true,
   maxMissingPercent: 10,
+  maxActiveTasks: MAX_ACTIVE_TASKS,
 };
 
 /** Older installations use the default; invalid values cannot expand tolerance past 10%. */
 export function getMaxMissingPercent(settings: Partial<DownloadSettings> | null | undefined): number {
   const value = settings?.maxMissingPercent;
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(10, Math.max(0, value)) : 10;
+}
+
+/**
+ * Read how many videos may download at once.
+ * Missing or invalid stored values stay at 6 so older installs keep the previous behavior.
+ */
+export function getMaxActiveTasks(settings: Partial<DownloadSettings> | null | undefined): number {
+  const value = settings?.maxActiveTasks;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return MAX_ACTIVE_TASKS;
+  return Math.min(MAX_ACTIVE_TASKS, Math.max(MIN_ACTIVE_TASKS, Math.round(value)));
 }
 
 /**
@@ -89,6 +110,8 @@ type DownloadSettingsStorage = BaseStorage<DownloadSettings> & {
   /** Persist whether auto filenames keep `channel/title` as a nested folder. */
   setUseChannelFolder: (value: boolean) => Promise<boolean>;
   setMaxMissingPercent: (value: number) => Promise<number>;
+  /** Persist the simultaneous-download limit after clamping it to 1–6. */
+  setMaxActiveTasks: (value: number) => Promise<number>;
 };
 
 const storage = createStorage<DownloadSettings>('download-settings', DEFAULTS, {
@@ -114,6 +137,12 @@ const downloadSettingsStorage: DownloadSettingsStorage = {
   setMaxMissingPercent: async value => {
     const next = getMaxMissingPercent({ maxMissingPercent: value });
     await storage.set(prev => ({ ...DEFAULTS, ...prev, maxMissingPercent: next }));
+    return next;
+  },
+
+  setMaxActiveTasks: async value => {
+    const next = getMaxActiveTasks({ maxActiveTasks: value });
+    await storage.set(prev => ({ ...DEFAULTS, ...prev, maxActiveTasks: next }));
     return next;
   },
 };

@@ -292,8 +292,24 @@
     "message": "बग रिपोर्ट करें"
   },
   "queueConcurrency": {
-    "description": "queueConcurrency",
-    "message": "एक साथ अधिकतम 6"
+    "description": "Queue header, simultaneous download limit",
+    "message": "एक साथ अधिकतम $1"
+  },
+  "downloadConcurrencyLabel": {
+    "description": "Setting label for how many videos download at once",
+    "message": "एक साथ डाउनलोड"
+  },
+  "downloadConcurrencyHint": {
+    "description": "Hint that extra videos wait until one finishes or fails",
+    "message": "अतिरिक्त वीडियो कतार में रहते हैं और एक के पूरा होने या विफल होने पर शुरू होते हैं।"
+  },
+  "popupConcurrencySummary": {
+    "description": "Collapsed settings summary for the simultaneous limit",
+    "message": "एक साथ $1"
+  },
+  "toastResumeQueued": {
+    "description": "Resume waited because the simultaneous limit is full",
+    "message": "खाली डाउनलोड स्थान का इंतज़ार"
   },
   "downloadToleranceLabel": {
     "description": "downloadToleranceLabel",
