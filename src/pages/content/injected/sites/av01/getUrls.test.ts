@@ -52,7 +52,7 @@ describe('AV01 resource sniffing', () => {
     history.pushState(null, '', '/jp/video/2/second');
     expect((await getAv01Urls())[0]).toMatchObject({
       title: 'Video 2',
-      videoUrl: 'https://customers.iw01.xyz/api/v1/videos/2/manifest/720p.m3u8?access_token=first',
+      videoUrl: 'https://rental168.streamcdn.net/api/v1/videos/2/manifest/720p.m3u8?access_token=first',
     });
 
     history.pushState(null, '', '/jp/');

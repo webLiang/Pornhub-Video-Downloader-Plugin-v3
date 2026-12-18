@@ -128,7 +128,7 @@ it('fetches an AV01 playlist in the tab and rejects other URLs', async () => {
     listener?.(
       {
         type: 'av01-fetch-playlist',
-        url: 'https://customers.iw01.xyz/api/v1/videos/1/manifest/index.m3u8?access_token=tok',
+        url: 'https://rental168.streamcdn.net/api/v1/videos/1/manifest/index.m3u8?access_token=tok',
       },
       { id: 'test-extension' },
       okResponse,
@@ -136,6 +136,36 @@ it('fetches an AV01 playlist in the tab and rejects other URLs', async () => {
   ).toBe(true);
   await vi.waitFor(() => expect(okResponse).toHaveBeenCalledWith({ ok: true, status: 200, text: playlist }));
   fetchMock.mockRestore();
+});
+
+it('asks the page for an AV01 websocket segment and returns its bytes', async () => {
+  await import('./handleMessage');
+  const payload = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]).buffer;
+  let request: { id?: string } | undefined;
+  vi.spyOn(window, 'postMessage').mockImplementation(data => {
+    request = data as { id?: string };
+  });
+  const sendResponse = vi.fn();
+  const listener = addListener.mock.calls
+    .map(([candidate]) => candidate)
+    .find(candidate =>
+      candidate(
+        { type: 'av01-fetch-wss', url: 'https://cdn.example/init.mp4' },
+        { id: 'test-extension' },
+        sendResponse,
+      ),
+    );
+  expect(listener).toBeTypeOf('function');
+  expect(request?.id).toEqual(expect.any(String));
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: window,
+      origin: location.origin,
+      data: { source: 'pornhub-vd-av01-wss', type: 'result', id: request?.id, ok: true, bytes: payload },
+    }),
+  );
+  const expected = btoa(String.fromCharCode(...new Uint8Array(payload)));
+  await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ ok: true, data: expected, error: undefined }));
 });
 
 it('accepts a response only from the player window that received the request', async () => {

@@ -39,7 +39,13 @@ describe('av01 watch parsing', () => {
           hls_layout: 1,
         }),
       ),
-    ).toMatchObject({ id: '227049', storageBase: STORAGE, hlsLayout: 1 });
+    ).toMatchObject({ id: '227049', storageBase: STORAGE, hlsLayout: 1, forcedFlow: null });
+    expect(
+      parseAv01VideoMeta(JSON.stringify({ id: 229004, storage_base: STORAGE, hls_layout: 1, forced_flow: 3 })),
+    ).toMatchObject({
+      id: '229004',
+      forcedFlow: 3,
+    });
     expect(parseAv01VideoMeta('{"id":1}')).toBeNull();
     expect(parseAv01Geo(JSON.stringify({ token_v2: 't', expires: '9', ip: '203.0.113.8' }))).toMatchObject({
       token_v2: 't',
@@ -50,7 +56,10 @@ describe('av01 watch parsing', () => {
 
   it('builds cdn-access and master URLs', () => {
     expect(buildAv01CdnAccessUrl('227049', { token_v2: 't', expires: '9', ip: '203.0.113.8', comp: true })).toBe(
-      'https://customers.iw01.xyz/api/v1/videos/227049/cdn-access?token_v2=t&expires=9&ip=203.0.113.8&comp=true',
+      'https://rental168.streamcdn.net/api/v1/videos/227049/cdn-access?token_v2=t&expires=9&ip=203.0.113.8&comp=true',
+    );
+    expect(buildAv01CdnAccessUrl('229004', { token_v2: 't', expires: '9', ip: '203.0.113.8' }, 'wss')).toBe(
+      'https://rental168.streamcdn.net/api/v1/videos/229004/cdn-access?token_v2=t&expires=9&ip=203.0.113.8&transport=wss',
     );
     expect(buildAv01MasterUrl('https://www.av01.media', '227049', 'abc')).toBe(
       'https://www.av01.media/api/v1/videos/227049/manifest/master.m3u8?hb=abc',
@@ -59,8 +68,11 @@ describe('av01 watch parsing', () => {
       'https://cdn.example/a.m3u8?hb=abc&access_token=tok',
     );
     expect(
-      retargetOrigin('https://www.av01.media/api/v1/videos/1/manifest/a.m3u8?hb=abc', 'https://customers.iw01.xyz'),
-    ).toBe('https://customers.iw01.xyz/api/v1/videos/1/manifest/a.m3u8?hb=abc');
+      retargetOrigin(
+        'https://www.av01.media/api/v1/videos/1/manifest/a.m3u8?hb=abc',
+        'https://rental168.streamcdn.net',
+      ),
+    ).toBe('https://rental168.streamcdn.net/api/v1/videos/1/manifest/a.m3u8?hb=abc');
   });
 
   it('is registered on av01.media', () => {
@@ -71,13 +83,13 @@ describe('av01 watch parsing', () => {
     'routes owned manifest URLs from %s to the CDN without losing signing parameters',
     origin => {
       expect(buildAv01DownloadUrl(`${origin}/api/v1/videos/227485/manifest/360.m3u8?hb=abc`, 'tok')).toBe(
-        'https://customers.iw01.xyz/api/v1/videos/227485/manifest/360.m3u8?hb=abc&access_token=tok',
+        'https://rental168.streamcdn.net/api/v1/videos/227485/manifest/360.m3u8?hb=abc&access_token=tok',
       );
     },
   );
 
   it.each([
-    'https://customers.iw01.xyz/api/v1/videos/227485/manifest/360.m3u8',
+    'https://rental168.streamcdn.net/api/v1/videos/227485/manifest/360.m3u8',
     'https://cdn.example/api/v1/videos/227485/manifest/360.m3u8',
     'https://av01.media.example/api/v1/videos/227485/manifest/360.m3u8',
     'https://notav01.media/api/v1/videos/227485/manifest/360.m3u8',
@@ -95,7 +107,7 @@ describe('av01 watch parsing', () => {
         'https://www.av01.media/api/v1/videos/227485/manifest/360.m3u8?hb=abc&access_token=variant-token',
         'master-token',
       ),
-    ).toBe('https://customers.iw01.xyz/api/v1/videos/227485/manifest/360.m3u8?hb=abc&access_token=variant-token');
+    ).toBe('https://rental168.streamcdn.net/api/v1/videos/227485/manifest/360.m3u8?hb=abc&access_token=variant-token');
   });
 });
 
@@ -153,8 +165,31 @@ describe('av01 playlist resolution', () => {
     accessResponse.resolve(JSON.stringify({ access_token: 'tok' }));
     masterResponse.resolve(master);
     expect((await pending)[0].videoUrl).toBe(
-      'https://customers.iw01.xyz/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok',
+      'https://rental168.streamcdn.net/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok',
     );
+  });
+
+  it('keeps the ro query the player attaches to the lowest rendition', async () => {
+    const masterWithRo =
+      '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=383624,RESOLUTION=640x360\nindex90-sv1-v1-a1.m3u8?hb=79a5e54e37d6df0e&ro=0\n';
+    const fetchText = async (url: string) => {
+      if (url.includes('/api/v1/videos/227485') && !url.includes('manifest') && !url.includes('cdn-access')) {
+        return JSON.stringify({ ...video, id: 227485, storage_base: '/20261129a/5642hodv22137-ltx' });
+      }
+      if (url.includes('geo.js')) return JSON.stringify(geo);
+      if (url.includes('cdn-access')) return JSON.stringify({ access_token: 'tok' });
+      if (url.includes('master.m3u8')) return masterWithRo;
+      throw new Error(url);
+    };
+    const [item] = await resolveAv01Videos({
+      origin: 'https://www.av01.media',
+      pathname: '/jp/video/227485/hodv-22137-ltx',
+      fetchText,
+    });
+    expect(item.videoUrl).toBe(
+      'https://rental168.streamcdn.net/api/v1/videos/227485/manifest/index90-sv1-v1-a1.m3u8?hb=79a5e54e37d6df0e&ro=0&access_token=tok',
+    );
+    expect(item.quality).toBe('360p');
   });
 
   it('appends access_token onto each variant so segment playlists are signed', async () => {
@@ -177,7 +212,7 @@ describe('av01 playlist resolution', () => {
       {
         quality: '1080p',
         videoUrl:
-          'https://customers.iw01.xyz/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok',
+          'https://rental168.streamcdn.net/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok',
         format: 'm3u8',
         title: 'MIDA912 Example',
         headers: { Origin: 'https://www.av01.media', Referer: 'https://www.av01.media/' },
@@ -199,7 +234,7 @@ describe('av01 playlist resolution', () => {
       fetchText,
     });
     expect(item.videoUrl).toBe(
-      'https://customers.iw01.xyz/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok',
+      'https://rental168.streamcdn.net/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok',
     );
   });
 
@@ -222,12 +257,62 @@ describe('av01 playlist resolution', () => {
       fetchText,
     });
     const cdnUrl =
-      'https://customers.iw01.xyz/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok';
+      'https://rental168.streamcdn.net/api/v1/videos/227049/manifest/index90-sv3-v1-a1.m3u8?hb=d3548897c34619d8&access_token=tok';
     const externalUrl = 'https://cdn.example/video/360.m3u8?hb=external&access_token=tok';
     expect(items).toMatchObject([
       { videoUrl: cdnUrl, fallbackUrls: [externalUrl] },
       { videoUrl: externalUrl, fallbackUrls: [cdnUrl] },
     ]);
+  });
+
+  it('requests the websocket cdn-access transport when forced_flow is 3', async () => {
+    const seen: string[] = [];
+    const fetchText = async (url: string) => {
+      seen.push(url);
+      if (url.includes('geo.js')) return JSON.stringify(geo);
+      if (url.includes('cdn-access')) return JSON.stringify({ access_token: 'tok', flow: 3 });
+      if (url.includes('/api/v1/videos/229004') && !url.includes('manifest')) {
+        return JSON.stringify({ ...video, id: 229004, forced_flow: 3 });
+      }
+      if (url.includes('master.m3u8')) return master;
+      throw new Error(url);
+    };
+    const [item] = await resolveAv01Videos({
+      origin: 'https://www.av01.media',
+      pathname: '/jp/video/229004/fc2-ppv-5021483',
+      fetchText,
+    });
+    expect(seen).toContain(
+      'https://rental168.streamcdn.net/api/v1/videos/229004/cdn-access?token_v2=t&expires=9&ip=203.0.113.8&transport=wss',
+    );
+    expect(item.videoUrl).toContain('/api/v1/videos/229004/manifest/');
+    expect(item.videoUrl).toContain('access_token=tok');
+  });
+
+  it('uses the CDN generated variant when the public master does not return', async () => {
+    const generated =
+      '#EXTM3U\n#EXT-X-MAP:URI="/api/v1/videos/229413/generate?ro=0&type=init"\n#EXTINF:60,\n/api/v1/videos/229413/generate?dur=60&ro=0&seg=1&type=media\n';
+    const fetchText = async (url: string) => {
+      if (url.includes('geo.js')) return JSON.stringify(geo);
+      if (url.includes('cdn-access')) return JSON.stringify({ access_token: 'tok' });
+      if (url.includes('/api/v1/videos/229413') && !url.includes('manifest')) {
+        return JSON.stringify({ ...video, id: 229413, storage_base: '/20261216a/sqte00743-ltx' });
+      }
+      if (url.includes('master.m3u8')) throw new Error('Resource lookup timed out');
+      if (url.includes('gen-variant.m3u8')) return generated;
+      throw new Error(url);
+    };
+    const [item] = await resolveAv01Videos({
+      origin: 'https://www.av01.media',
+      pathname: '/jp/video/229413/sqte-743-ltx',
+      fetchText,
+    });
+    expect(item).toMatchObject({
+      quality: 'default',
+      format: 'm3u8',
+      videoUrl:
+        'https://rental168.streamcdn.net/api/v1/videos/229413/manifest/gen-variant.m3u8?hb=eec9e632f7e7e6e0&ro=0&access_token=tok',
+    });
   });
 
   it('returns nothing off a watch route', async () => {

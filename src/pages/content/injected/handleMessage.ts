@@ -1,6 +1,8 @@
 // import exampleThemeStorage from '@src/shared/storages/exampleThemeStorage';
 import hostMapGetUrls from './hostMapGetUrls';
 import { curTopDomain } from '@src/shared/utils';
+import { AV01_CDN_ORIGIN } from './sites/av01/extractWatch';
+import { AV01_WSS_BRIDGE, encodeAv01WssBytes } from '@src/shared/av01Wss';
 import refreshOnUpdate from 'virtual:reload-on-update-in-view';
 
 refreshOnUpdate('pages/content/injected/toggleTheme');
@@ -44,7 +46,14 @@ async function handleMessage() {
   // Helvid rejects extension-origin fetches. chrome.tabs.sendMessage only hits the top frame,
   // so this frame forwards the URL into the upload18 player iframe.
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (sender.id != chrome.runtime.id || message?.type !== 'av01-fetch-playlist' || typeof message.url !== 'string') {
+    if (sender.id != chrome.runtime.id) return false;
+    if (message?.type === 'av01-fetch-wss' && typeof message.url === 'string') {
+      void requestAv01WssFromPage(message.url).then(result => {
+        sendResponse(result);
+      });
+      return true;
+    }
+    if (message?.type !== 'av01-fetch-playlist' || typeof message.url !== 'string') {
       return false;
     }
     if (!isAv01PlaylistUrl(message.url)) {
@@ -78,13 +87,49 @@ function isAv01PlaylistUrl(url: string): boolean {
     const parsed = new URL(url);
     return (
       parsed.protocol === 'https:' &&
-      parsed.hostname === 'customers.iw01.xyz' &&
+      parsed.hostname === new URL(AV01_CDN_ORIGIN).hostname &&
       parsed.pathname.toLowerCase().endsWith('.m3u8')
     );
   } catch (error) {
     console.warn('[av01] playlist url rejected', error);
     return false;
   }
+}
+
+/**
+ * Ask the watch page to open the CDN websocket and return the segment bytes.
+ * The socket has to start in the page because the CDN refuses the extension Origin.
+ */
+function requestAv01WssFromPage(url: string): Promise<{ ok: boolean; data?: string; error?: string }> {
+  const id = crypto.randomUUID();
+  return new Promise(resolve => {
+    const timer = window.setTimeout(() => {
+      window.removeEventListener('message', onResult);
+      resolve({ ok: false, error: 'wss bridge timeout' });
+    }, 45000);
+    const onResult = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== location.origin) return;
+      const data = event.data as {
+        source?: string;
+        type?: string;
+        id?: string;
+        ok?: boolean;
+        bytes?: ArrayBuffer;
+        error?: string;
+      };
+      if (data?.source !== AV01_WSS_BRIDGE || data.type !== 'result' || data.id !== id) return;
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onResult);
+      const bytes = data.bytes instanceof ArrayBuffer ? new Uint8Array(data.bytes) : null;
+      resolve({
+        ok: data.ok === true && !!bytes,
+        data: bytes ? encodeAv01WssBytes(bytes) : undefined,
+        error: data.error,
+      });
+    };
+    window.addEventListener('message', onResult);
+    window.postMessage({ source: AV01_WSS_BRIDGE, type: 'fetch', id, url }, location.origin);
+  });
 }
 
 /**

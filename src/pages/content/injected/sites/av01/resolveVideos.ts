@@ -5,6 +5,7 @@ import {
   AV01_GEO_URL,
   buildAv01CdnAccessUrl,
   buildAv01DownloadUrl,
+  buildAv01GeneratedVariantUrl,
   buildAv01Hb,
   buildAv01MasterUrl,
   parseAv01AccessToken,
@@ -13,6 +14,11 @@ import {
   parseAv01VideoMeta,
   type Av01VideoMeta,
 } from './extractWatch';
+
+/** True when a lookup body is an HLS playlist rather than an error page or empty timeout. */
+function isAv01HlsPlaylist(text: string): boolean {
+  return /^#EXTM3U(?:\r?\n|$)/.test(text.trimStart());
+}
 
 /** Prefer the API title; the SPA document title is still the shell until hydration. */
 export function buildAv01FileName(meta?: Pick<Av01VideoMeta, 'dvdId' | 'title'> | null): string {
@@ -25,6 +31,9 @@ export function buildAv01FileName(meta?: Pick<Av01VideoMeta, 'dvdId' | 'title'> 
 /**
  * Resolve AV01 watch-page HLS.
  * The player appends access_token onto each media playlist; without it, fMP4 segments return 403.
+ * Flow 3 titles need `transport=wss` on cdn-access. Their segment bytes are fetched later
+ * on the CDN websocket; the playlist URL itself stays HTTP.
+ * When the public master stalls, the signed CDN `gen-variant` playlist is used instead.
  */
 export async function resolveAv01Videos(args: {
   origin: string;
@@ -54,24 +63,43 @@ export async function resolveAv01Videos(args: {
   // The public master is content-addressed by hb. Signing it defeats the site's
   // cache and is unnecessary; only the actual download playlists need a token.
   const masterUrl = buildAv01MasterUrl(args.origin, meta.id, hb);
-  const [accessText, playlistText] = await Promise.all([
-    args.fetchText(buildAv01CdnAccessUrl(meta.id, geo)),
-    args.fetchText(masterUrl),
-  ]);
+  const accessPromise = args.fetchText(buildAv01CdnAccessUrl(meta.id, geo, meta.forcedFlow === 3 ? 'wss' : undefined));
+  // A stalled master must not reject the access-token request. Titles such as
+  // SQTE-743 keep the master pending while the CDN variant is already ready.
+  const masterPromise = args.fetchText(masterUrl).then(
+    text => text,
+    error => {
+      console.warn('[av01] master playlist lookup failed', error);
+      return '';
+    },
+  );
+  const [accessText, masterText] = await Promise.all([accessPromise, masterPromise]);
   const accessToken = parseAv01AccessToken(accessText);
   if (!accessToken) {
     console.warn('[av01] cdn-access returned no access_token');
     return [];
   }
 
-  if (!/^#EXTM3U(?:\r?\n|$)/.test(playlistText.trimStart())) {
+  let playlistUrl = masterUrl;
+  let playlistText = masterText;
+  if (!isAv01HlsPlaylist(playlistText)) {
+    playlistUrl = buildAv01GeneratedVariantUrl(meta.id, hb, accessToken);
+    try {
+      playlistText = await args.fetchText(playlistUrl);
+    } catch (error) {
+      console.warn('[av01] generated variant lookup failed', error);
+      return [];
+    }
+  }
+
+  if (!isAv01HlsPlaylist(playlistText)) {
     console.warn('[av01] playlist endpoint did not return HLS');
     return [];
   }
 
   const headers = { Origin: args.origin, Referer: `${args.origin}/` };
   const title = buildAv01FileName(meta);
-  const items = variantsToSiteVideos(masterUrl, playlistText, title, { headers }).map(item => ({
+  const items = variantsToSiteVideos(playlistUrl, playlistText, title, { headers }).map(item => ({
     ...item,
     videoUrl: buildAv01DownloadUrl(item.videoUrl, accessToken),
   }));

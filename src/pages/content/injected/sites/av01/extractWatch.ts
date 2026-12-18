@@ -1,8 +1,12 @@
 /** Geo endpoint the AV01 player reads before requesting a manifest. */
 export const AV01_GEO_URL = 'https://files.iw01.xyz/edge/geo.js?json';
 
-/** CDN API host serving signed media playlists and their segments. */
-export const AV01_CDN_ORIGIN = 'https://customers.iw01.xyz';
+/**
+ * CDN API host from the player config (`apiUrlAlt`).
+ * Signed playlists and `/hls` segments are served here.
+ * `customers.iw01.xyz` no longer resolves, so cdn-access failed before any playlist was read.
+ */
+export const AV01_CDN_ORIGIN = 'https://rental168.streamcdn.net';
 
 export type Av01Geo = {
   token_v2: string;
@@ -18,6 +22,8 @@ export type Av01VideoMeta = {
   title: string;
   storageBase: string;
   hlsLayout: number;
+  /** Player `forced_flow`. 3 means segments are served on the CDN websocket, not HTTP. */
+  forcedFlow: number | null;
 };
 
 /**
@@ -39,7 +45,7 @@ export async function buildAv01Hb(storageBase: string, hlsLayout: number): Promi
     .slice(0, 16);
 }
 
-/** Read the fields the player uses to build the manifest URL. */
+/** Read the fields the player uses to build the manifest URL, including a forced websocket flow. */
 export function parseAv01VideoMeta(text: string): Av01VideoMeta | null {
   try {
     const data = JSON.parse(text) as {
@@ -48,6 +54,7 @@ export function parseAv01VideoMeta(text: string): Av01VideoMeta | null {
       title?: string;
       storage_base?: string;
       hls_layout?: number;
+      forced_flow?: number | null;
     };
     if (data?.id == null || !data.storage_base || data.hls_layout == null) return null;
     return {
@@ -56,6 +63,7 @@ export function parseAv01VideoMeta(text: string): Av01VideoMeta | null {
       title: data.title || '',
       storageBase: data.storage_base,
       hlsLayout: data.hls_layout,
+      forcedFlow: typeof data.forced_flow === 'number' ? data.forced_flow : null,
     };
   } catch (error) {
     console.warn('[av01] video JSON parse failed', error);
@@ -88,13 +96,16 @@ export function parseAv01AccessToken(text: string): string | null {
 
 /**
  * Mirror `getCDNAccess`: token, expiry, and IP, plus `comp=true` when geo says so.
+ * `transport=wss` is required when the video's forced flow is the websocket player;
+ * without it the CDN answers 403 `wss_required` and the watch page sniffs nothing.
  */
-export function buildAv01CdnAccessUrl(videoId: string, geo: Av01Geo): string {
+export function buildAv01CdnAccessUrl(videoId: string, geo: Av01Geo, transport?: string): string {
   const url = new URL(`/api/v1/videos/${videoId}/cdn-access`, AV01_CDN_ORIGIN);
   url.searchParams.set('token_v2', geo.token_v2);
   url.searchParams.set('expires', String(geo.expires));
   url.searchParams.set('ip', geo.ip);
   if (geo.comp) url.searchParams.set('comp', 'true');
+  if (transport) url.searchParams.set('transport', transport);
   return url.href;
 }
 
@@ -102,6 +113,19 @@ export function buildAv01CdnAccessUrl(videoId: string, geo: Av01Geo): string {
 export function buildAv01MasterUrl(origin: string, videoId: string, hb: string): string {
   const url = new URL(`/api/v1/videos/${videoId}/manifest/master.m3u8`, origin);
   url.searchParams.set('hb', hb);
+  return url.href;
+}
+
+/**
+ * Signed media playlist used when the public master does not answer in time.
+ * Some titles only advertise `gen-variant.m3u8`, and that master request stalls
+ * past the lookup timeout while the CDN variant itself returns immediately.
+ */
+export function buildAv01GeneratedVariantUrl(videoId: string, hb: string, accessToken: string): string {
+  const url = new URL(`/api/v1/videos/${videoId}/manifest/gen-variant.m3u8`, AV01_CDN_ORIGIN);
+  url.searchParams.set('hb', hb);
+  url.searchParams.set('ro', '0');
+  url.searchParams.set('access_token', accessToken);
   return url.href;
 }
 

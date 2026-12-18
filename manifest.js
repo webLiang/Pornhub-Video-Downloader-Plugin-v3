@@ -53,6 +53,13 @@ const manifest = {
       js: ['src/pages/contentInjected/index.js'],
     },
     {
+      // Flow=3 segments. The CDN rejects a websocket opened by the extension origin.
+      matches: ['https://av01.media/*', 'https://*.av01.media/*'],
+      js: ['src/pages/av01Wss/index.js'],
+      run_at: 'document_start',
+      world: 'MAIN',
+    },
+    {
       // Player-frame fetch. Extension service-worker fetches are rejected by helvid.
       matches: ['https://upload18.to/*', 'https://*.upload18.to/*', 'https://helvid.com/*', 'https://*.helvid.com/*'],
       js: ['src/pages/u18Fetch/index.js'],

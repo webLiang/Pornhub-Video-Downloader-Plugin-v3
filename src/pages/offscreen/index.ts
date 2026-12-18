@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// State for chunked downloads (legacy approach)
+/* eslint-disable @typescript-eslint/no-explicit-any */ // State for chunked downloads (legacy approach)
 let downloadState: {
   filename?: string;
   mimeType?: string;

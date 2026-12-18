@@ -74,6 +74,7 @@ export default defineConfig({
       input: {
         contentInjected: resolve(pagesDir, 'content', 'injected', 'index.ts'),
         u18Fetch: resolve(pagesDir, 'content', 'u18Fetch', 'index.ts'),
+        av01Wss: resolve(pagesDir, 'content', 'av01Wss', 'index.ts'),
         injectedMain: resolve(pagesDir, 'content', 'injectedMain', 'index.ts'),
         background: resolve(pagesDir, 'background', 'index.ts'),
         popup: resolve(pagesDir, 'popup', 'index.html'),
