@@ -208,11 +208,22 @@ const getPornhubUrls = createMessageHandler({
     if (mp4UrlInfo) {
       let mp4InfoList: any[] = [];
       try {
-        mp4InfoList =
-          (await fetch(mp4UrlInfo.videoUrl).then(res => res.json()))?.map((val: any) => ({
-            ...val,
-            title: fileName || title,
-          })) || [];
+        const response = await fetch(mp4UrlInfo.videoUrl, {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) throw new Error(`MP4 info HTTP ${response.status}`);
+        const payload = await response.json();
+        const pageHeaders = {
+          Origin: location.origin,
+          Referer: location.href,
+        };
+        mp4InfoList = (Array.isArray(payload) ? payload : []).map((val: any) => ({
+          ...val,
+          title: fileName || title,
+          headers: { ...pageHeaders, ...(val.headers || {}) },
+        }));
       } catch (error) {
         console.error('Failed to fetch Pornhub MP4 info:', error);
       }

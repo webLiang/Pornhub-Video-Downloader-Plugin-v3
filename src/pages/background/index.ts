@@ -29,6 +29,14 @@ import {
   clearPendingBlobFilename,
   setPendingBlobFilename,
 } from '@src/shared/utils/downloadFilenameFix';
+import {
+  normalizeMdmConfig,
+  submitMdmDownload,
+  verifyMdm,
+  type MdmRpcConfig,
+  type MdmTransferRequest,
+} from '@src/shared/utils/mdmRpc';
+import { buildDnrUrlFilter } from '@src/shared/utils/dnrUrlFilter';
 reloadOnUpdate('pages/background');
 
 console.log('background loaded');
@@ -112,9 +120,178 @@ async function getDownloadState() {
   return await m3u8DownloadStorage.get();
 }
 
+type MdmMessage = {
+  url?: string;
+  format?: 'mp4' | 'webm' | 'm3u8';
+  fileName?: string;
+  pageUrl?: string;
+  headers?: Record<string, string>;
+  wasPaused?: boolean;
+};
+
+const mdmHeaderNames = /^(origin|referer)$/i;
+
+/**
+ * Apply temporary Origin and Referer headers while the media probe runs.
+ *
+ * @param url Media URL matched by the temporary DNR rule.
+ * @param headers Header values that may be forwarded to the probe.
+ * @param action Probe or transfer action to execute under the rule.
+ * @returns The result returned by the action.
+ */
+async function withMdmRequestHeaders<T>(
+  url: string,
+  headers: Record<string, string> | undefined,
+  action: () => Promise<T>,
+): Promise<T> {
+  const requestHeaders: chrome.declarativeNetRequest.ModifyHeaderInfo[] = [];
+  for (const [key, value] of Object.entries(headers || {})) {
+    if (!mdmHeaderNames.test(key) || typeof value !== 'string' || !value) continue;
+    requestHeaders.push({
+      operation: chrome.declarativeNetRequest.HeaderOperation.SET,
+      header: key,
+      value,
+    });
+  }
+  if (!requestHeaders.length) return action();
+  const urlFilter = buildDnrUrlFilter(url);
+  if (!urlFilter) return action();
+
+  const ruleId = Math.floor(Math.random() * 1e8) + 1;
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      addRules: [
+        {
+          id: ruleId,
+          priority: 1,
+          action: {
+            type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
+            requestHeaders,
+          },
+          condition: { urlFilter },
+        },
+      ],
+    });
+    return await action();
+  } finally {
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId] }).catch(() => undefined);
+  }
+}
+
+/**
+ * Read the validated MDM configuration from session storage.
+ *
+ * @returns The stored configuration or null when no valid configuration exists.
+ */
+async function getMdmConfig(): Promise<MdmRpcConfig | null> {
+  const stored = await chrome.storage.session.get('mdmLocalRpc');
+  return normalizeMdmConfig(stored.mdmLocalRpc);
+}
+
+/**
+ * Enqueue the existing internal downloader when MDM transfer cannot proceed.
+ *
+ * @param message Original MDM transfer message.
+ * @param reason Failure reason shown with the fallback result.
+ * @returns The internal downloader response with fallback metadata.
+ */
+async function enqueueMdmFallback(message: MdmMessage, reason: string): Promise<any> {
+  const response = await new Promise<any>(resolve => {
+    void handleQueueEnqueue(
+      {
+        type: 'download-queue-enqueue',
+        url: message.url,
+        fileName: message.fileName,
+        format: message.format || 'mp4',
+        headers: message.headers,
+        pageUrl: message.pageUrl,
+      },
+      resolve,
+    );
+  });
+  return {
+    ...response,
+    via: 'internal',
+    note: response?.success ? `MDM ${reason}，已改用内置下载。` : `MDM ${reason}，内置下载入队失败。`,
+  };
+}
+
+/**
+ * Validate and store MDM RPC settings after a local endpoint check.
+ *
+ * @param message Configuration message received from the popup.
+ * @param sendResponse Callback for the asynchronous message response.
+ * @returns A promise resolved after the response has been sent.
+ */
+async function handleMdmRpcConfigure(message: any, sendResponse: (response?: any) => void): Promise<void> {
+  const config = normalizeMdmConfig(message?.config);
+  if (!config) {
+    sendResponse({ success: false, error: '端口或 RPC 密钥格式无效' });
+    return;
+  }
+  try {
+    await verifyMdm(config);
+    await chrome.storage.session.set({ mdmLocalRpc: config });
+    sendResponse({ success: true });
+  } catch (error) {
+    sendResponse({
+      success: false,
+      error: error instanceof Error ? error.message : '无法验证本机 MDM',
+    });
+  }
+}
+
+/**
+ * Submit a media URL to MDM and fall back to the internal downloader on failure.
+ *
+ * @param message Media transfer message received from the popup.
+ * @param sendResponse Callback for the asynchronous message response.
+ * @returns A promise resolved after the response has been sent.
+ */
+async function handleMdmRpcTransfer(message: MdmMessage, sendResponse: (response?: any) => void): Promise<void> {
+  const config = await getMdmConfig();
+  if (!config) {
+    sendResponse({ success: false, error: '未连接本机 MDM' });
+    return;
+  }
+  const url = typeof message.url === 'string' ? message.url.trim() : '';
+  const format = message.format || 'mp4';
+  if (!/^https?:\/\//i.test(url)) {
+    sendResponse({ success: false, error: '媒体直链无效' });
+    return;
+  }
+  const downloadSubdir = await getDownloadSubdir();
+  const request: MdmTransferRequest = {
+    url,
+    format,
+    fileName: message.fileName || 'video',
+    downloadSubdir,
+    pageUrl: message.pageUrl,
+    headers: message.headers,
+  };
+  try {
+    const result = await withMdmRequestHeaders(url, message.headers, () => submitMdmDownload(config, request));
+    sendResponse({ success: true, via: 'mdm', gid: result.gid, size: result.size });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : '直链校验失败';
+    sendResponse(await enqueueMdmFallback(message, reason));
+  }
+}
+
 // Handle messages from popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('[background] Received message:', message);
+
+  if (message.type === 'mdm-rpc-capable') {
+    sendResponse({ ready: true });
+    return false;
+  } else if (message.type === 'mdm-rpc-configure') {
+    void handleMdmRpcConfigure(message, sendResponse);
+    return true;
+  } else if (message.type === 'mdm-rpc-transfer') {
+    void handleMdmRpcTransfer(message, sendResponse);
+    return true;
+  }
 
   // Queue mode
   if (message.type === 'download-queue-enqueue') {
@@ -1215,3 +1392,4 @@ async function openDownloadItem(message: any, sendResponse: (response?: any) => 
     sendResponse({ success: false, error: error?.message || '打开下载记录失败' });
   }
 }
+
