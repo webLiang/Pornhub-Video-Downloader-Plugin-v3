@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
+import type { HuangguoSeries } from '@pages/content/injected/sites/huangguo/getUrls';
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 
 /** Queue row kept by the download-queue storage mock. */
 type TaskRecord = {
@@ -15,6 +16,8 @@ type TaskRecord = {
   createdAt?: number;
   error?: string;
   opfsCacheFileName?: string;
+  huangguoEpisode?: { id: string; episode: number };
+  resolveOnStart?: boolean;
   cachedSegments?: number;
   partialExport?: boolean;
   missingSegments?: number;
@@ -53,12 +56,14 @@ type FakeRunner = {
   start: Mock;
   pauseSoft: Mock;
   resume: Mock;
+  updateSource: Mock;
   destroy: Mock;
   savePartial: Mock;
 };
 
 /** Runtime message accepted by the background listener. */
 type QueueMessage = {
+  series?: HuangguoSeries;
   type?: string;
   taskId?: string;
   url?: string;
@@ -73,6 +78,7 @@ type MessageResult = {
   id?: string;
   error?: string;
   queued?: boolean;
+  added?: number;
 };
 
 /** Chrome APIs the partial-export test patches after the background loads. */
@@ -110,6 +116,7 @@ vi.mock('./utils/dist/m3u8-downloader-core.obf', () => ({
     start = vi.fn();
     pauseSoft = vi.fn().mockResolvedValue(undefined);
     resume = vi.fn();
+    updateSource = vi.fn().mockResolvedValue(undefined);
     destroy = vi.fn();
     savePartial = vi.fn().mockResolvedValue(undefined);
     constructor(options: RunnerOptions) {
@@ -128,34 +135,43 @@ vi.mock('./utils/video-download-core/opfs-task-cache', () => ({
 }));
 vi.mock('@src/shared/storages/m3u8DownloadStorage', () => ({ default: { get: vi.fn() } }));
 vi.mock('@src/shared/storages/downloadHistoryStorage', () => ({ default: { addRecord: fixture.addRecord } }));
-vi.mock('@src/shared/storages/downloadQueueStorage', () => ({
-  default: {
-    get: async () => ({ tasks: fixture.tasks }),
-    enqueue: async (task: Partial<TaskRecord>) => {
-      const id = `task-${fixture.tasks.length + 1}`;
-      fixture.tasks.push({
-        ...task,
-        id,
-        status: 'queued',
-        createdAt: Date.now(),
-        progress: 0,
-        finishNum: 0,
-        targetSegment: 0,
-        errorNum: 0,
-        opfsCacheFileName: `${id}.ts`,
-      });
-      return id;
+vi.mock('@src/shared/storages/downloadQueueStorage', () => {
+  const enqueue = async (task: Partial<TaskRecord>) => {
+    const id = `task-${fixture.tasks.length + 1}`;
+    fixture.tasks.push({
+      ...task,
+      id,
+      status: 'queued',
+      createdAt: Date.now(),
+      progress: 0,
+      finishNum: 0,
+      targetSegment: 0,
+      errorNum: 0,
+      opfsCacheFileName: `${id}.ts`,
+    });
+    return id;
+  };
+  return {
+    buildOpfsFileNameForTask: (id: string) => `${id}.ts`,
+    default: {
+      get: async () => ({ tasks: fixture.tasks }),
+      enqueue,
+      enqueueMany: async (tasks: TaskRecord[]) => Promise.all(tasks.map(enqueue)),
+      updateTask: async (id: string, patch: Partial<TaskRecord>, expected?: string) => {
+        if (!fixture.tasks.some(task => task.id === id && (!expected || task.status === expected))) return false;
+        fixture.tasks = fixture.tasks.map(task => (task.id === id ? { ...task, ...patch } : task));
+        return true;
+      },
+      removeTask: async (id: string) => {
+        fixture.tasks = fixture.tasks.filter(task => task.id !== id);
+      },
+      clearQueued: async () => {
+        fixture.tasks = fixture.tasks.filter(task => task.status !== 'queued');
+      },
+      clearErrors: vi.fn(),
     },
-    updateTask: async (id: string, patch: Partial<TaskRecord>) => {
-      fixture.tasks = fixture.tasks.map(task => (task.id === id ? { ...task, ...patch } : task));
-    },
-    removeTask: async (id: string) => {
-      fixture.tasks = fixture.tasks.filter(task => task.id !== id);
-    },
-    clearQueued: vi.fn(),
-    clearErrors: vi.fn(),
-  },
-}));
+  };
+});
 vi.mock('@src/shared/storages/downloadSettingsStorage', () => ({
   default: {
     get: async () => fixture.settings,
@@ -518,5 +534,162 @@ describe('download queue recovery integration', () => {
     await flush();
     expect(fixture.runners).toHaveLength(2);
     expect(fixture.tasks.every(task => task.status === 'downloading')).toBe(true);
+  });
+});
+
+describe('Huangguo series scheduling', () => {
+  const batch = {
+    type: 'download-queue-enqueue-huangguo',
+    pageUrl: 'https://huangguoai.com/video/8248/ep-2/',
+    series: { id: '8248', title: 'Drama', currentEpisode: 2, episodes: [3, 2, 1] },
+  };
+  const playback = vi.fn();
+
+  beforeEach(() => {
+    fixture.settings.maxActiveTasks = 1;
+    playback.mockReset().mockImplementation(async (url: string) => {
+      const ep = Number(url.split('/').at(-2));
+      const main = `https://cdn.example/${ep}.m3u8?signature=${playback.mock.calls.length}`;
+      const data = { id: '8248', ep, manifest_method: 'GET', streams: { main } };
+      return { ok: true, json: async () => ({ status: 1, data }) };
+    });
+    vi.stubGlobal('fetch', playback);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  test('reserves only free slots and fetches a fresh signature as each episode starts', async () => {
+    fixture.settings.maxActiveTasks = 2;
+    expect(await message(batch)).toEqual({ success: true, added: 3 });
+    expect(playback).toHaveBeenCalledTimes(2);
+    expect(fixture.tasks.map(t => t.status)).toEqual(['downloading', 'downloading', 'queued']);
+    expect(fixture.tasks[2]).toMatchObject({ url: '', fileName: 'Drama 第03集' });
+    fixture.runners[1].options.onComplete({ fileName: 'Drama 第02集.ts' });
+    await flush();
+    expect(playback).toHaveBeenCalledTimes(3);
+    expect(fixture.runners[2].start).toHaveBeenCalledWith(
+      'https://cdn.example/3.m3u8?signature=3',
+      expect.objectContaining({
+        headers: { Origin: 'https://huangguoai.com', Referer: 'https://huangguoai.com/video/8248/ep-3/' },
+      }),
+    );
+  });
+
+  test('skips an unavailable episode and keeps the next slot busy', async () => {
+    playback.mockResolvedValueOnce({ ok: false, status: 403 });
+    await message(batch);
+    await flush();
+    expect(fixture.tasks.map(t => t.status)).toEqual(['error', 'downloading', 'queued']);
+    expect(fixture.runners[0].start).toHaveBeenCalledWith(expect.stringContaining('/2.m3u8'), expect.anything());
+  });
+
+  test('a timed-out request releases its slot', async () => {
+    vi.useFakeTimers();
+    playback.mockImplementationOnce(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+    await message(batch);
+    expect(fixture.runners).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(12001);
+    expect(fixture.tasks.map(t => t.status)).toEqual(['error', 'downloading', 'queued']);
+    expect(fixture.runners).toHaveLength(1);
+  });
+
+  test.each(['delete', 'pause'])('ignores a late response after %s while resolving playback', async action => {
+    let finish: () => void;
+    playback.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = () =>
+            resolve({
+              ok: true,
+              json: async () => ({
+                status: 1,
+                data: {
+                  id: '8248',
+                  ep: 1,
+                  manifest_method: 'GET',
+                  streams: { main: 'https://cdn.example/stale.m3u8' },
+                },
+              }),
+            });
+        }),
+    );
+    await message(batch);
+    const taskId = fixture.tasks[0].id;
+    expect(await message({ type: 'download-queue-' + action, taskId })).toMatchObject({ success: true });
+    expect(playback.mock.calls[0][1].signal.aborted).toBe(true);
+    finish();
+    await flush();
+    expect(fixture.runners).toHaveLength(1);
+    expect(fixture.runners[0].start).toHaveBeenCalledWith(expect.stringContaining('/2.m3u8'), expect.anything());
+    if (action === 'delete') {
+      expect(fixture.tasks.some(t => t.id === taskId)).toBe(false);
+    } else {
+      expect(fixture.tasks[0].status).toBe('paused');
+      await message({ type: 'download-queue-resume', taskId });
+      fixture.runners[0].options.onComplete({ fileName: 'Drama 第02集.ts' });
+      await flush();
+      expect(fixture.runners[1].start).toHaveBeenCalledWith(expect.stringContaining('/1.m3u8'), expect.anything());
+    }
+  });
+
+  test('refreshes the source on resume without discarding the paused runner', async () => {
+    await message(batch);
+    const taskId = fixture.tasks[0].id;
+    const first = fixture.runners[0];
+    await message({ type: 'download-queue-pause', taskId });
+    await message({ type: 'download-queue-resume', taskId });
+    expect(first.resume).not.toHaveBeenCalled();
+    fixture.runners[1].options.onComplete({ fileName: 'Drama 第02集.ts' });
+    await flush();
+    expect(first.updateSource).toHaveBeenCalledWith('https://cdn.example/1.m3u8?signature=3', expect.anything());
+    expect(first.resume).toHaveBeenCalledOnce();
+    expect(fixture.runners).toHaveLength(2);
+  });
+
+  test('does not restart an aborted task while its cache is being deleted', async () => {
+    let finishCleanup!: () => void;
+    fixture.removeOpfs.mockImplementationOnce(() => new Promise<void>(resolve => (finishCleanup = resolve)));
+    playback.mockImplementationOnce(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    );
+    await message(batch);
+    const taskId = fixture.tasks[0].id;
+    const reply = vi.fn();
+    fixture.listener!({ type: 'download-queue-delete', taskId }, {}, reply);
+    await flush();
+    expect(reply).not.toHaveBeenCalled();
+    expect(playback.mock.calls.filter(([url]) => url.includes('episodes/1/'))).toHaveLength(1);
+    finishCleanup();
+    await flush();
+    expect(reply).toHaveBeenCalledWith({ success: true });
+    expect(fixture.tasks.map(t => t.status)).toEqual(['downloading', 'queued']);
+  });
+
+  test('clearing waiting episodes also destroys a paused runner that was queued for resume', async () => {
+    await message(batch);
+    const taskId = fixture.tasks[0].id;
+    await message({ type: 'download-queue-pause', taskId });
+    await message({ type: 'download-queue-resume', taskId });
+    await message({ type: 'download-queue-clear-queued' });
+    expect(fixture.runners[0].destroy).toHaveBeenCalledWith(true);
+    expect(fixture.tasks.map(t => t.huangguoEpisode?.episode)).toEqual([2]);
+  });
+
+  test('refreshes a stale signature after a worker restart without needing the original tab', async () => {
+    await message(batch);
+    expect(fixture.tasks[0].url).toContain('signature=1');
+    vi.resetModules();
+    await import('./index');
+    await flush();
+    expect(fixture.tasks[0].url).toContain('signature=2');
+    expect(fixture.tasks.slice(1).every(t => t.status === 'queued' && !t.url)).toBe(true);
   });
 });

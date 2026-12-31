@@ -100,7 +100,7 @@ export default function DownloadTaskCard({
               <button type="button" disabled={!pageUrl} onClick={() => pageUrl && copyLink(pageUrl)}>
                 {translate('taskActionCopyPage')}
               </button>
-              <button type="button" onClick={() => copyLink(task.url)}>
+              <button type="button" disabled={!task.url} onClick={() => task.url && copyLink(task.url)}>
                 {translate('taskActionCopyResource')}
               </button>
               <button

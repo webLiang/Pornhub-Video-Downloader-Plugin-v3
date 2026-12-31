@@ -61,7 +61,7 @@ const fixture = vi.hoisted(() => {
         return next;
       }),
     },
-    sendMessage: vi.fn(async () => ({ success: true })),
+    sendMessage: vi.fn(async (): Promise<{ success: boolean; added?: number; error?: string }> => ({ success: true })),
     tabMessage: vi.fn(),
   };
 });
@@ -123,7 +123,7 @@ afterEach(() => {
 describe('popup recovery integration', () => {
   it('sends the partial save request and reports a rejected export without claiming success', async () => {
     const { default: Popup } = await import('./Popup');
-    fixture.sendMessage.mockResolvedValueOnce({ success: false, error: 'Disk unavailable' } as never);
+    fixture.sendMessage.mockResolvedValueOnce({ success: false, error: 'Disk unavailable' });
     const view = render(<Popup />);
     await waitFor(() => view.getByRole('button', { name: 'Save downloaded part' }));
     fireEvent.click(view.getByRole('button', { name: 'Save downloaded part' }));
@@ -225,6 +225,105 @@ describe('popup recovery integration', () => {
           pageUrl: 'https://example.test/watch',
         }),
       ),
+    );
+  });
+});
+
+describe('Huangguo series downloads', () => {
+  const pageUrl = 'https://huangguoai.com/video/17366/ep-2/';
+  const series = { id: '17366', title: 'Test series', episodes: [1, 2, 3], currentEpisode: 2 };
+  const video = {
+    videoUrl: 'https://cdn.example.test/2.m3u8?auth_key=fresh',
+    title: 'Test series 第02集',
+    quality: 'default',
+    format: 'm3u8' as const,
+  };
+
+  beforeEach(() => {
+    chrome.tabs.query = ((_query: unknown, callback: (tabs: unknown[]) => void) =>
+      callback([{ id: 1, title: video.title, url: pageUrl }])) as typeof chrome.tabs.query;
+    fixture.tabMessage.mockImplementationOnce((_id, _message, callback) =>
+      callback({ videoInfos: [video], huangguoSeries: series }),
+    );
+  });
+
+  it('commits the directory, sends one batch without signed URLs and reports how many were added', async () => {
+    const { default: Popup } = await import('./Popup');
+    fixture.settingsValue.downloadSubdir = 'Shows';
+    let respond!: (result: { success: boolean; added: number }) => void;
+    fixture.sendMessage.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          respond = resolve;
+        }),
+    );
+    const view = render(<Popup />);
+    view.container.querySelector('.m3u8-download-section')!.scrollIntoView = vi.fn();
+    const button = await waitFor(() => view.getByRole('button', { name: 'Download full series (3 episodes)' }));
+    fireEvent.click(button);
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.textContent).toBe('Adding episodes…');
+    fireEvent.click(button);
+    await waitFor(() => expect(fixture.sendMessage).toHaveBeenCalledTimes(1));
+    expect(fixture.settings.setDownloadSubdir).toHaveBeenCalledWith('Shows');
+    expect(fixture.sendMessage).toHaveBeenCalledWith({ type: 'download-queue-enqueue-huangguo', pageUrl, series });
+    await act(async () => respond({ success: true, added: 2 }));
+    expect(view.getByText('Added 2 of 3 episodes to the queue')).toBeTruthy();
+    expect(button.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('can retry a failed batch and distinguishes an already queued series', async () => {
+    const { default: Popup } = await import('./Popup');
+    fixture.sendMessage
+      .mockResolvedValueOnce({ success: false, error: 'Storage full' })
+      .mockResolvedValueOnce({ success: true, added: 0 });
+    const view = render(<Popup />);
+    view.container.querySelector('.m3u8-download-section')!.scrollIntoView = vi.fn();
+    const button = await waitFor(() => view.getByRole('button', { name: /Download full series/ }));
+    fireEvent.click(button);
+    await waitFor(() => view.getByText('Failed to enqueue: Storage full'));
+    fireEvent.click(button);
+    await waitFor(() => view.getByText('All episodes are already in the queue'));
+    expect(fixture.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the current episode downloadable separately and drops stale metadata after a rescan', async () => {
+    const { default: Popup } = await import('./Popup');
+    const view = render(<Popup />);
+    view.container.querySelector('.m3u8-download-section')!.scrollIntoView = vi.fn();
+    fireEvent.click(await waitFor(() => view.getByRole('button', { name: 'Download default' })));
+    await waitFor(() =>
+      expect(fixture.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'download-queue-enqueue',
+          fileName: video.title,
+          url: video.videoUrl,
+          huangguoEpisode: { id: '17366', episode: 2 },
+        }),
+      ),
+    );
+    fixture.videoInfos = [video];
+    fireEvent.click(view.getByRole('button', { name: 'Rescan' }));
+    expect(view.queryByRole('button', { name: /Download full series/ })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Download default' }));
+    await waitFor(() => expect(fixture.sendMessage).toHaveBeenCalledTimes(2));
+    expect(fixture.sendMessage).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ huangguoEpisode: expect.anything() }),
+    );
+  });
+
+  it('disables single download while the same episode is waiting for its signed URL', async () => {
+    const { default: Popup } = await import('./Popup');
+    const pending = {
+      ...fixture.queue.getSnapshot().tasks[0],
+      huangguoEpisode: { id: '17366', episode: 2 },
+      url: '',
+      status: 'queued',
+    };
+    fixture.queue.get.mockResolvedValueOnce({ tasks: [pending] });
+    const view = render(<Popup />);
+    await waitFor(() =>
+      expect(view.getByRole('button', { name: /Queued.*default/ }).hasAttribute('disabled')).toBe(true),
     );
   });
 });

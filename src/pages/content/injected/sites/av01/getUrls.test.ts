@@ -187,6 +187,21 @@ describe('AV01 resource sniffing', () => {
     expect(await getAv01Urls()).toEqual(current);
   });
 
+  it('reports an unreachable fallback and lets a later scan retry', async () => {
+    const viaPage = fetchPage.getMockImplementation()!;
+    const viaExtension = fetchExtension.getMockImplementation()!;
+    fetchPage.mockImplementation(async (url, headers) =>
+      url.includes('/manifest/') ? '<html />' : viaPage(url, headers),
+    );
+    fetchExtension.mockImplementation(async (url, headers) => {
+      if (url.includes('gen-variant.m3u8')) throw new Error('fallback unavailable');
+      return viaExtension(url, headers);
+    });
+    await expect(getAv01Urls()).rejects.toThrow('fallback unavailable');
+    fetchPage.mockImplementation(viaPage);
+    expect((await getAv01Urls())[0]).toMatchObject({ quality: '720p' });
+  });
+
   it.each(['HTML response', 'failed request'])('retries after a %s from the playlist endpoint', async failure => {
     const playlistFetch = fetchPage.getMockImplementation()!;
     let failPlaylist = true;

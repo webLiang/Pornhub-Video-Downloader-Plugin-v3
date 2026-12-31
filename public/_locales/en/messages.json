@@ -415,6 +415,22 @@
     "description": "popupFilenameEditHint",
     "message": "Click to rename"
   },
+  "popupDownloadSeries": {
+    "description": "Download all episodes of a series, with episode count",
+    "message": "Download full series ($1 episodes)"
+  },
+  "popupAddingSeries": {
+    "description": "Busy state while adding episodes to the queue",
+    "message": "Adding episodes…"
+  },
+  "toastSeriesEnqueued": {
+    "description": "Newly queued episode count and total episode count",
+    "message": "Added $1 of $2 episodes to the queue"
+  },
+  "toastSeriesAlreadyQueued": {
+    "description": "All episodes are already in the queue",
+    "message": "All episodes are already in the queue"
+  },
   "popupChooseQuality": {
     "description": "popupChooseQuality",
     "message": "Choose quality"

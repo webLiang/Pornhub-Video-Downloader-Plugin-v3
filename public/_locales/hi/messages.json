@@ -415,6 +415,22 @@
     "description": "popupFilenameEditHint",
     "message": "नाम बदलने के लिए क्लिक करें"
   },
+  "popupDownloadSeries": {
+    "description": "Download all episodes of a series, with episode count",
+    "message": "पूरी सीरीज़ डाउनलोड करें ($1 एपिसोड)"
+  },
+  "popupAddingSeries": {
+    "description": "Busy state while adding episodes to the queue",
+    "message": "एपिसोड जोड़े जा रहे हैं…"
+  },
+  "toastSeriesEnqueued": {
+    "description": "Newly queued episode count and total episode count",
+    "message": "$2 में से $1 एपिसोड कतार में जोड़े गए"
+  },
+  "toastSeriesAlreadyQueued": {
+    "description": "All episodes are already in the queue",
+    "message": "सभी एपिसोड पहले से कतार में हैं"
+  },
   "popupChooseQuality": {
     "description": "popupChooseQuality",
     "message": "गुणवत्ता चुनें"

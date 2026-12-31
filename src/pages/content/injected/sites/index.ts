@@ -2,6 +2,7 @@ import type { SiteGetUrls } from './types';
 import { getAv123Urls } from './av123';
 import { getAv01Urls } from './av01';
 import { getNjavUrls } from './njav';
+import { getSextbUrls } from './sextb';
 import { getMissavUrls } from './missav';
 import { getTangxinVlogUrls } from './tangxinvlog';
 import { getRouvideoUrls } from './rouvideo';
@@ -44,5 +45,8 @@ export const siteHostGetUrls: Record<string, { getUrls: SiteGetUrls }> = {
   },
   'njav.com': {
     getUrls: getNjavUrls,
+  },
+  'sextb.net': {
+    getUrls: getSextbUrls,
   },
 };

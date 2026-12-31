@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { siteHostGetUrls } from '../index';
 import { readHuangguoPlayback } from './bridge';
 import domains from './domains.json';
-import { getHuangguoUrls } from './getUrls';
+import { getHuangguoSeries, getHuangguoUrls } from './getUrls';
 import { installHuangguoBridge } from './pageBridge';
 
 const firstUrl = 'https://cdn.example/first.m3u8?auth_key=old&via=hgdj';
@@ -63,6 +63,59 @@ describe('Huangguo episode sniffing', () => {
     expect(manifest).toContain('registrableHostMatches(huangguoDomains)');
     expect(manifest).toContain('https://${domain}/*');
     expect(manifest).toContain('https://*.${domain}/*');
+  });
+
+  it('collects desktop and mobile episodes in numeric order without fetching any playlists', () => {
+    history.replaceState(null, '', '/video/8248/ep-10/');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<a class="hg-web-play__ep" href="/video/8248/ep-10/" data-ep-id="10"></a>
+       <a class="hg-web-play__ep" href="/video/8248/" data-ep-id="1"></a>
+       <a class="hg-play__ep-item" href="/video/8248/" data-ep-id="1"></a>
+       <a class="hg-play__ep-item is-active" href="/video/8248/ep-2/" data-ep-id="2"></a>
+       <a class="hg-play__ep-item" href="/video/9783/ep-3/" data-ep-id="3"></a>
+       <a data-ep-id="7"></a>`,
+    );
+    expect(getHuangguoSeries()).toEqual({
+      id: '8248',
+      title: 'Example series',
+      currentEpisode: 2,
+      episodes: [1, 2, 10],
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('includes published SSR entries missed by the DOM and ignores invalid numbers and totals', () => {
+    history.replaceState(null, '', '/detail/8248/ep-4/');
+    document.getElementById('videoInitialData').textContent = JSON.stringify({
+      id: 8248,
+      title: 'Example: /series?',
+      tracking: { total_episode: 9999 },
+      trackingEpisodes: { 1: { episode: 1 }, 4: { episode: 4 }, 5: { episode: 8 }, x: null },
+    });
+    for (const value of ['2', '0', '-1', '1.5', '3e1', '2147483648', '3/4']) {
+      document.body.insertAdjacentHTML('beforeend', `<button class="hg-play__ep-item" data-ep-id="${value}"></button>`);
+    }
+    expect(getHuangguoSeries()).toEqual({
+      id: '8248',
+      title: 'Example series',
+      currentEpisode: 4,
+      episodes: [1, 2, 4],
+    });
+  });
+
+  it('hides the series action on single episodes, unrelated pages, and stale navigation data', () => {
+    document.body.insertAdjacentHTML('beforeend', '<a class="hg-web-play__ep" data-ep-id="1"></a>');
+    expect(getHuangguoSeries()).toBeNull();
+    document.body.insertAdjacentHTML('beforeend', '<a class="hg-web-play__ep" data-ep-id="2"></a>');
+    expect(getHuangguoSeries()?.episodes).toEqual([1, 2]);
+    for (const path of ['/', '/video/0/', '/video/8248/ep-3/', '/video/8249/']) {
+      history.replaceState(null, '', path);
+      expect(getHuangguoSeries()).toBeNull();
+    }
+    history.replaceState(null, '', '/video/8248/');
+    document.getElementById('videoInitialData').textContent = 'null';
+    expect(getHuangguoSeries()).toBeNull();
   });
 
   it('refreshes the signed playlist on every sniff', async () => {

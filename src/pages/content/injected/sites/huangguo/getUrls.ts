@@ -4,6 +4,8 @@ import {
   HUANGGUO_PLAYBACK_TIMEOUT_MS,
   HUANGGUO_REQUEST_EVENT,
   HUANGGUO_RESPONSE_EVENT,
+  HUANGGUO_WATCH_PATH,
+  isHuangguoEpisode,
   isHuangguoMediaId,
   normalizeHuangguoMediaUrl,
   sanitizeHuangguoHeaders,
@@ -12,8 +14,17 @@ import {
 } from './bridge';
 
 interface HuangguoInitialData {
+  id?: string | number;
   title?: string;
   ep?: number;
+  trackingEpisodes?: Record<string, { episode: number }>;
+}
+
+export interface HuangguoSeries {
+  id: string;
+  title: string;
+  episodes: number[];
+  currentEpisode: number;
 }
 
 let playbackRequestSeq = 0;
@@ -28,7 +39,54 @@ export function getHuangguoEpisode(url: URL, initial: HuangguoInitialData, doc: 
       initial.ep ||
       1,
   );
-  return Number.isSafeInteger(episode) && episode > 0 && episode <= 2147483647 ? episode : 1;
+  return isHuangguoEpisode(episode) ? episode : 1;
+}
+
+/** Share the watch-page identity and filename between single and series downloads. */
+function readWatchPage() {
+  const id = location.pathname.match(HUANGGUO_WATCH_PATH)?.[1];
+  if (!id || !isHuangguoMediaId(id, 19)) return null;
+  let initial: HuangguoInitialData;
+  try {
+    initial = JSON.parse(document.getElementById('videoInitialData')?.textContent || '{}');
+    if (!initial || typeof initial !== 'object' || Array.isArray(initial)) return null;
+  } catch (error) {
+    console.warn('[huangguo] initial data parse failed', error);
+    return null;
+  }
+  const rawTitle =
+    typeof initial.title === 'string' && initial.title ? initial.title : document.querySelector('h1')?.textContent;
+  const title = sanitizeFileName(rawTitle || '') || `黄果短剧 ${id}`;
+  return { id, title, initial };
+}
+
+/** Read only published episode numbers. Never expand a total count or prefetch signed playlists. */
+export function getHuangguoSeries(): HuangguoSeries | null {
+  const page = readWatchPage();
+  if (!page) return null;
+  const { id, title, initial } = page;
+  if (initial.id != null && String(initial.id) !== id) return null;
+
+  const numbers = new Set<number>();
+  function addEpisode(value: string): void {
+    if (isHuangguoMediaId(value, 10) && Number(value) <= 2147483647) numbers.add(Number(value));
+  }
+  const tracks = initial.trackingEpisodes;
+  if (tracks && typeof tracks === 'object' && !Array.isArray(tracks)) {
+    for (const [key, track] of Object.entries(tracks)) {
+      if (track?.episode === Number(key)) addEpisode(key);
+    }
+  }
+  for (const item of document.querySelectorAll<HTMLElement>(
+    '.hg-web-play__ep[data-ep-id], .hg-play__ep-item[data-ep-id]',
+  )) {
+    if (item instanceof HTMLAnchorElement && item.href && item.pathname.match(HUANGGUO_WATCH_PATH)?.[1] !== id)
+      continue;
+    addEpisode(item.dataset.epId);
+  }
+  const currentEpisode = getHuangguoEpisode(new URL(location.href), initial, document);
+  if (numbers.size < 2 || !numbers.has(currentEpisode)) return null;
+  return { id, title, currentEpisode, episodes: [...numbers].sort((a, b) => a - b) };
 }
 
 /**
@@ -37,22 +95,15 @@ export function getHuangguoEpisode(url: URL, initial: HuangguoInitialData, doc: 
  */
 export async function getHuangguoUrls(): Promise<SiteVideoInfo[]> {
   await waitForDomReady();
-  const match = location.pathname.match(/^\/(?:video|detail)\/(\d+)(?:\/ep-\d+)?\/?$/);
-  if (!match || !isHuangguoMediaId(match[1], 19)) return [];
-  let initial: HuangguoInitialData;
-  try {
-    initial = JSON.parse(document.getElementById('videoInitialData')?.textContent || '{}');
-    if (!initial || typeof initial !== 'object' || Array.isArray(initial)) return [];
-  } catch (error) {
-    console.warn('[huangguo] initial data parse failed', error);
-    return [];
-  }
+  const page = readWatchPage();
+  if (!page) return [];
+  const { id, title, initial } = page;
   const pageUrl = location.href;
   const episode = getHuangguoEpisode(new URL(pageUrl), initial, document);
   const playback = await requestHuangguoPlayback({
     requestId: `hg-${(playbackRequestSeq += 1)}`,
     pageUrl,
-    id: match[1],
+    id,
     episode,
   });
   const videoUrl = normalizeHuangguoMediaUrl(playback?.videoUrl);
@@ -64,11 +115,6 @@ export async function getHuangguoUrls(): Promise<SiteVideoInfo[]> {
   ) {
     return [];
   }
-  const title = sanitizeFileName(
-    typeof initial.title === 'string' && initial.title
-      ? initial.title
-      : document.querySelector('h1')?.textContent || `黄果短剧 ${match[1]}`,
-  );
   const headers = sanitizeHuangguoHeaders(playback?.headers);
   const info: SiteVideoInfo = {
     quality: 'default',

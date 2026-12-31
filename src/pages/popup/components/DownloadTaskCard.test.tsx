@@ -56,6 +56,16 @@ describe('download task recovery controls', () => {
     expect(document.activeElement).toBe(more);
   });
 
+  it('only offers the page URL while a queued episode has no signed media URL', () => {
+    const actions = callbacks();
+    const pageUrl = 'https://huangguoai.com/video/17366/ep-7/';
+    const view = render(<DownloadTaskCard task={{ ...task, url: '', pageUrl, status: 'queued' }} {...actions} />);
+    fireEvent.click(view.getByRole('button', { name: 'More actions' }));
+    expect(view.getByRole('button', { name: 'Copy resource URL' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(view.getByRole('button', { name: 'Copy source page URL' }));
+    expect(actions.onCopy).toHaveBeenCalledWith(pageUrl);
+  });
+
   it('offers retry after exhaustion but only save retry after a partial file has been prepared', () => {
     const actions = callbacks();
     const stalled = { ...task, status: 'paused' as const, retriesExhausted: true };

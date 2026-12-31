@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import iconLogo from '/icon-128.png';
 import '@pages/popup/Popup.css';
+import type { HuangguoSeries } from '@src/pages/content/injected/sites/huangguo/getUrls';
 import downloadHistoryStorage, { type DownloadRecord } from '@src/shared/storages/downloadHistoryStorage';
 import downloadQueueStorage, {
   type DownloadTask,
@@ -37,7 +38,12 @@ type VideoInfo = {
   fallbackUrls?: string[];
 };
 
-type VideoInfoResponse = { pageTitle?: string; videoInfos?: VideoInfo[]; error?: string };
+type VideoInfoResponse = {
+  pageTitle?: string;
+  videoInfos?: VideoInfo[];
+  huangguoSeries?: HuangguoSeries;
+  error?: string;
+};
 type ResourceError = 'failed' | 'unavailable' | 'timeout';
 
 const manifestData = chrome.runtime.getManifest();
@@ -94,6 +100,8 @@ function sanitizeDownloadFileName(rawName: string, fallback = 'video', keepChann
 
 const Popup = () => {
   const [videoInfos, setvideoInfos] = useState<Array<VideoInfo>>([]);
+  const [huangguoSeries, setHuangguoSeries] = useState<HuangguoSeries>();
+  const [addingSeries, setAddingSeries] = useState(false);
   const [resourceState, setResourceState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [resourceError, setResourceError] = useState<ResourceError>('failed');
   const [showResourceSkeleton, setShowResourceSkeleton] = useState(false);
@@ -235,11 +243,13 @@ const Popup = () => {
         if (response.pageTitle) setPageTitle(response.pageTitle);
         const sortedInfos = sortVideoInfosByQualityDesc(response.videoInfos);
         setvideoInfos(sortedInfos);
+        setHuangguoSeries(response.huangguoSeries?.episodes?.length > 1 ? response.huangguoSeries : undefined);
         setResourceState('ready');
         // Only overwrite default filename when response title matches current tab (avoid wrong title from sidebar/recommended)
         chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
           const runtimeError = chrome.runtime.lastError;
           if (runtimeError || !isCurrent()) return;
+          if (tabs[0]?.url) setCurrentTabUrl(tabs[0].url);
           const tabTitle = (tabs[0]?.title || '').trim();
           const pageTitle = (response.pageTitle || '').trim();
           const firstVideoTitle = (sortedInfos[0]?.title || '').trim();
@@ -406,10 +416,14 @@ const Popup = () => {
     }
   }, [displayFileName, isEditingFileName]);
 
-  /** Block enqueue when same URL is queued/downloading/paused (error tasks may retry) */
+  /** Signed URLs can change on every scan. A queued episode may have no URL yet. */
   const findBlockingTaskForUrl = (videoUrl: string): DownloadTask | undefined => {
     return queueTasks.find(t => {
-      if (t.url !== videoUrl) return false;
+      const sameEpisode =
+        huangguoSeries &&
+        t.huangguoEpisode?.id === huangguoSeries.id &&
+        t.huangguoEpisode.episode === huangguoSeries.currentEpisode;
+      if (t.url !== videoUrl && !sameEpisode) return false;
       const s: DownloadTaskStatus = t.status;
       return s === 'queued' || s === 'downloading' || s === 'paused';
     });
@@ -447,6 +461,9 @@ const Popup = () => {
         format: videoInfo.format,
         quality: videoInfo.quality,
         pageUrl: currentTabUrl || undefined,
+        ...(huangguoSeries && {
+          huangguoEpisode: { id: huangguoSeries.id, episode: huangguoSeries.currentEpisode },
+        }),
         headers: {
           ...buildM3u8Headers(),
           ...(videoInfo.headers || {}),
@@ -464,6 +481,32 @@ const Popup = () => {
         console.error('发送消息失败:', error);
         showError(translate('toastSendMessageFailed', error.message || translate('toastBackgroundNotReachable')));
       });
+  };
+
+  const onDownloadSeries = async () => {
+    if (!huangguoSeries || !currentTabUrl || addingSeries) return;
+    setAddingSeries(true);
+    try {
+      await commitSubdir();
+      const response = await chrome.runtime.sendMessage({
+        type: 'download-queue-enqueue-huangguo',
+        pageUrl: currentTabUrl,
+        series: huangguoSeries,
+      });
+      if (!response?.success || !Number.isInteger(response.added)) {
+        showError(translate('toastEnqueueFailed', response?.error || translate('toastBackgroundNotReachable')));
+        return;
+      }
+      if (response.added === 0) showInfo(translate('toastSeriesAlreadyQueued'));
+      else showInfo(translate('toastSeriesEnqueued', [String(response.added), String(huangguoSeries.episodes.length)]));
+      scrollToM3u8Section();
+    } catch (error) {
+      showError(
+        translate('toastEnqueueFailed', error instanceof Error ? error.message : translate('taskFailedUnknown')),
+      );
+    } finally {
+      setAddingSeries(false);
+    }
   };
 
   const onCopy = (videoInfo: VideoInfo) => () => handleCopyTaskLink(videoInfo.videoUrl);
@@ -968,6 +1011,18 @@ const Popup = () => {
                   );
                 })}
             </ul>
+            {resourceState === 'ready' && huangguoSeries && (
+              <button
+                type="button"
+                className="resource-rescan resource-series"
+                disabled={addingSeries || !currentTabUrl}
+                aria-busy={addingSeries}
+                onClick={onDownloadSeries}>
+                {addingSeries
+                  ? translate('popupAddingSeries')
+                  : translate('popupDownloadSeries', String(huangguoSeries.episodes.length))}
+              </button>
+            )}
           </section>
         </div>
         {/* Download queue section */}

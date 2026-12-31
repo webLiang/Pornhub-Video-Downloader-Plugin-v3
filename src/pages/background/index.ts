@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import reloadOnUpdate from 'virtual:reload-on-update-in-background-script';
 import 'webextension-polyfill';
+import { buildSeriesTasks, resolveHuangguoTask } from './huangguo';
+import { HUANGGUO_PLAYBACK_TIMEOUT_MS } from '@pages/content/injected/sites/huangguo/bridge';
 import M3U8Downloader from './utils/dist/m3u8-downloader-core.obf';
 import { unwrapU18PlaylistBytes } from './utils/video-download-core/u18Envelope';
 import MP4Downloader from './utils/dist/mp4-downloader.obf';
@@ -60,7 +62,7 @@ const activeRunners = new Map<string, ActiveRunner>();
 /** Paused tasks keep downloader instances until resume or delete */
 const pausedRunners = new Map<string, ActiveRunner>();
 /** Tasks passed to startTask before their runner is stored in activeRunners. */
-const startingIds = new Set<string>();
+const startingTasks = new Map<string, AbortController>();
 /** Tasks leaving the active set while storage is still catching up. */
 const settlingIds = new Set<string>();
 const partialSaves = new Set<string>();
@@ -117,7 +119,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('[background] Received message:', message);
 
   // Queue mode
-  if (message.type === 'download-queue-enqueue') {
+  if (message.type === 'download-queue-enqueue' || message.type === 'download-queue-enqueue-huangguo') {
     handleQueueEnqueue(message, sendResponse);
     return true;
   } else if (message.type === 'download-queue-cancel' || message.type === 'download-queue-delete') {
@@ -133,7 +135,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     runTaskOperation(message, sendResponse, handleQueueSavePartial);
     return true;
   } else if (message.type === 'download-queue-clear-queued') {
-    downloadQueueStorage.clearQueued().then(() => sendResponse({ success: true }));
+    downloadQueueStorage.clearQueued().then(() => {
+      schedule();
+      sendResponse({ success: true });
+    });
     return true;
   } else if (message.type === 'download-queue-clear-errors') {
     void downloadQueueStorage.get().then(async state => {
@@ -309,37 +314,45 @@ function clearAwaitingSaveRecovery(taskId: string): void {
   awaitingSaveRecoveries.delete(taskId);
 }
 
-async function deleteTaskAndPurge(taskId: string) {
-  clearAwaitingSaveRecovery(taskId);
-  partialSaves.delete(taskId);
-  startingIds.delete(taskId);
-  settlingIds.delete(taskId);
+function destroyRunner(taskId: string): void {
   const runner = activeRunners.get(taskId) || pausedRunners.get(taskId);
-  if (runner) {
-    try {
-      if (runner.kind === 'm3u8') {
-        (runner.instance as any).destroy(true);
-      } else {
-        runner.instance.destroy(true);
-      }
-    } catch {
-      // ignore
-    }
-    activeRunners.delete(taskId);
-    pausedRunners.delete(taskId);
+  activeRunners.delete(taskId);
+  pausedRunners.delete(taskId);
+  try {
+    runner?.instance.destroy(true);
+  } catch (error) {
+    console.warn('[background] runner cleanup failed', error);
   }
-  const state = await downloadQueueStorage.get();
-  const task = state.tasks.find(t => t.id === taskId);
-  if (task?.opfsCacheFileName) {
-    await removeOpfsFileByName(task.opfsCacheFileName);
+}
+
+async function deleteTaskAndPurge(taskId: string) {
+  // Aborting a lookup can schedule the next pass before OPFS cleanup has finished.
+  settlingIds.add(taskId);
+  try {
+    clearAwaitingSaveRecovery(taskId);
+    partialSaves.delete(taskId);
+    startingTasks.get(taskId)?.abort();
+    destroyRunner(taskId);
+    const state = await downloadQueueStorage.get();
+    const task = state.tasks.find(t => t.id === taskId);
+    if (task?.opfsCacheFileName) await removeOpfsFileByName(task.opfsCacheFileName);
+    await downloadQueueStorage.removeTask(taskId);
+    downloadSpeedTracker.clear(taskId);
+  } finally {
+    settlingIds.delete(taskId);
+    schedule();
   }
-  await downloadQueueStorage.removeTask(taskId);
-  downloadSpeedTracker.clear(taskId);
-  schedule();
 }
 
 async function handleQueueEnqueue(message: any, sendResponse: (response?: any) => void) {
   try {
+    if (message.type === 'download-queue-enqueue-huangguo') {
+      const tasks = buildSeriesTasks(message.pageUrl, message.series);
+      const ids = await downloadQueueStorage.enqueueMany(tasks);
+      schedule();
+      sendResponse({ success: true, added: ids.length });
+      return;
+    }
     const url = (message.url || '').trim();
     const format: DownloadTaskFormat = message.format || 'm3u8';
     const fileName = (message.fileName || '').trim() || 'video';
@@ -366,6 +379,7 @@ async function handleQueueEnqueue(message: any, sendResponse: (response?: any) =
       format,
       quality,
       pageUrl,
+      huangguoEpisode: message.huangguoEpisode,
       headers,
       fallbackUrls,
     });
@@ -403,6 +417,14 @@ async function handleQueuePause(message: any, sendResponse: (response?: any) => 
       return;
     }
     const runner = activeRunners.get(taskId);
+    const starting = startingTasks.get(taskId);
+    if (!runner && starting && task.resolveOnStart) {
+      starting.abort();
+      await downloadQueueStorage.updateTask(taskId, { status: 'paused', downloadSpeed: undefined });
+      sendResponse({ success: true });
+      schedule();
+      return;
+    }
     if (!runner) {
       console.warn('[background] pause: no runner for taskId (Map out of sync?)', taskId, 'active:', [
         ...activeRunners.keys(),
@@ -458,7 +480,7 @@ function occupiedSlotCount(tasks: DownloadTask[]): number {
   for (const id of activeRunners.keys()) {
     if (!settlingIds.has(id)) ids.add(id);
   }
-  for (const id of startingIds) ids.add(id);
+  for (const id of startingTasks.keys()) ids.add(id);
   return ids.size;
 }
 
@@ -482,13 +504,14 @@ function settleTask(taskId: string, persist: () => Promise<unknown>): void {
 async function continuePausedTask(task: DownloadTask): Promise<void> {
   const runner = pausedRunners.get(task.id);
   if (!runner || task.partialExport || isAwaitingSave(task) || partialSaves.has(task.id)) return;
-  pausedRunners.delete(task.id);
   await downloadQueueStorage.updateTask(task.id, {
     status: 'downloading',
     error: undefined,
     retriesExhausted: false,
     retryAttempt: 0,
   });
+  if (startingTasks.get(task.id)?.signal.aborted || pausedRunners.get(task.id) !== runner) return;
+  pausedRunners.delete(task.id);
   activeRunners.set(task.id, runner);
 
   if (runner.kind === 'm3u8') {
@@ -497,6 +520,7 @@ async function continuePausedTask(task: DownloadTask): Promise<void> {
   }
 
   const downloadSubdir = await getDownloadSubdir();
+  if (activeRunners.get(task.id) !== runner) return;
   void runner.instance.start({
     url: task.url,
     fileName: task.fileName || 'video',
@@ -576,13 +600,14 @@ async function handleQueueResume(message: any, sendResponse: (response?: any) =>
       return;
     }
     const runner = pausedRunners.get(taskId);
-    if (!runner) {
+    if (!runner && !task.resolveOnStart) {
       sendResponse({ success: false, error: 'Resume unavailable (reload clears in-memory runners)' });
       return;
     }
     const [settings, latest] = await Promise.all([downloadSettingsStorage.get(), downloadQueueStorage.get()]);
     // Reserve before any further await so two resumes cannot both pass a limit of 1.
-    if (occupiedSlotCount(latest.tasks) >= getMaxActiveTasks(settings)) {
+    // A paused episode needs a fresh signature, even when paused before it had a runner.
+    if (task.resolveOnStart || occupiedSlotCount(latest.tasks) >= getMaxActiveTasks(settings)) {
       await downloadQueueStorage.updateTask(taskId, {
         status: 'queued',
         error: undefined,
@@ -590,13 +615,14 @@ async function handleQueueResume(message: any, sendResponse: (response?: any) =>
         retryAttempt: 0,
       });
       sendResponse({ success: true, queued: true });
+      schedule();
       return;
     }
-    startingIds.add(taskId);
+    startingTasks.set(taskId, new AbortController());
     try {
       await continuePausedTask(task);
     } finally {
-      startingIds.delete(taskId);
+      startingTasks.delete(taskId);
     }
     sendResponse({ success: true });
     schedule();
@@ -610,7 +636,14 @@ async function handleQueueSavePartial(message: any, sendResponse: (response?: an
   const taskId = message.taskId;
   try {
     const task = (await downloadQueueStorage.get()).tasks.find(t => t.id === taskId);
-    if (!task || task.format !== 'm3u8' || !task.finishNum || isAwaitingSave(task) || partialSaves.has(taskId)) {
+    if (
+      !task ||
+      task.format !== 'm3u8' ||
+      !task.finishNum ||
+      isAwaitingSave(task) ||
+      partialSaves.has(taskId) ||
+      startingTasks.has(taskId)
+    ) {
       sendResponse({ success: false, error: 'No available segments to save, or task is already saving' });
       return;
     }
@@ -924,7 +957,7 @@ async function runSchedulePass() {
 
   const taskIds = new Set(tasks.map(t => t.id));
   for (const id of pausedRunners.keys()) {
-    if (!taskIds.has(id)) pausedRunners.delete(id);
+    if (!taskIds.has(id)) destroyRunner(id);
   }
   for (const id of awaitingSaveRecoveries.keys()) {
     if (!taskIds.has(id)) clearAwaitingSaveRecovery(id);
@@ -951,7 +984,7 @@ async function runSchedulePass() {
     t =>
       t.status === 'downloading' &&
       !settlingIds.has(t.id) &&
-      !startingIds.has(t.id) &&
+      !startingTasks.has(t.id) &&
       !isAwaitingSave(t) &&
       !activeRunners.has(t.id) &&
       !pausedRunners.has(t.id),
@@ -983,7 +1016,7 @@ async function runSchedulePass() {
   let occupied = occupiedSlotCount(refreshed);
   for (const task of queued) {
     if (occupied >= maxActive) break;
-    if (activeRunners.has(task.id) || startingIds.has(task.id) || settlingIds.has(task.id)) continue;
+    if (activeRunners.has(task.id) || startingTasks.has(task.id) || settlingIds.has(task.id)) continue;
     occupied += 1;
     void startTask(task).catch(err => {
       console.error('[background] startTask error:', err);
@@ -995,35 +1028,70 @@ async function runSchedulePass() {
  * Start one queued video, or continue its paused runner when the user asked to resume into the queue.
  */
 async function startTask(task: DownloadTask) {
-  if (activeRunners.has(task.id) || startingIds.has(task.id) || settlingIds.has(task.id)) return;
-  startingIds.add(task.id);
+  if (activeRunners.has(task.id) || startingTasks.has(task.id) || settlingIds.has(task.id)) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  startingTasks.set(task.id, controller);
   try {
+    downloadSpeedTracker.clear(task.id);
+    const claimed = await downloadQueueStorage.updateTask(
+      task.id,
+      {
+        status: 'downloading',
+        startedAt: Date.now(),
+        error: undefined,
+        isFileDownloading: false,
+        chromeDownloadId: undefined,
+      },
+      'queued',
+    );
+
+    if (!claimed || signal.aborted) return;
+    if (task.resolveOnStart) {
+      // Resolve only after claiming a slot. A cold worker must also discard any old signature.
+      const timer = setTimeout(
+        () => controller.abort(new DOMException('Playback timeout', 'TimeoutError')),
+        HUANGGUO_PLAYBACK_TIMEOUT_MS,
+      );
+      try {
+        const source = await resolveHuangguoTask(task, signal);
+        signal.throwIfAborted();
+        const paused = pausedRunners.get(task.id);
+        if (paused && paused.kind !== source.format) throw new Error('Huangguo media format changed');
+        if (paused?.kind === 'm3u8') await paused.instance.updateSource(source.url, source.headers);
+        signal.throwIfAborted();
+        await downloadQueueStorage.updateTask(task.id, source);
+        signal.throwIfAborted();
+        task = { ...task, ...source };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     if (pausedRunners.has(task.id)) {
       await continuePausedTask(task);
-      return;
-    }
-
-    downloadSpeedTracker.clear(task.id);
-    await downloadQueueStorage.updateTask(task.id, {
-      status: 'downloading',
-      startedAt: Date.now(),
-      error: undefined,
-      isFileDownloading: false,
-      chromeDownloadId: undefined,
-    });
-
-    if (task.format === 'm3u8') {
-      await startM3u8Task(task);
+    } else if (task.format === 'm3u8') {
+      await startM3u8Task(task, signal);
     } else {
-      await startMp4Task(task);
+      await startMp4Task(task, signal);
     }
+  } catch (cause) {
+    if (signal.aborted && signal.reason?.name !== 'TimeoutError') return;
+    const error = cause instanceof Error ? cause.message : 'Download start failed';
+    await downloadQueueStorage.updateTask(task.id, {
+      status: pausedRunners.has(task.id) ? 'paused' : 'error',
+      error,
+      downloadSpeed: undefined,
+    });
+    chrome.runtime.sendMessage({ type: 'download-task-error', taskId: task.id, error }).catch(() => {});
   } finally {
-    startingIds.delete(task.id);
+    startingTasks.delete(task.id);
+    if (!activeRunners.has(task.id)) schedule();
   }
 }
 
-async function startM3u8Task(task: DownloadTask) {
+async function startM3u8Task(task: DownloadTask, signal: AbortSignal) {
   const [downloadSubdir, settings] = await Promise.all([getDownloadSubdir(), downloadSettingsStorage.get()]);
+  if (signal.aborted) return;
   let latestProgress: Partial<DownloadTask> = {};
   const isCurrentRunner = () =>
     activeRunners.get(task.id)?.instance === downloader || pausedRunners.get(task.id)?.instance === downloader;
@@ -1124,8 +1192,9 @@ async function startM3u8Task(task: DownloadTask) {
   });
 }
 
-async function startMp4Task(task: DownloadTask) {
+async function startMp4Task(task: DownloadTask, signal: AbortSignal) {
   const downloadSubdir = await getDownloadSubdir();
+  if (signal.aborted) return;
   const downloader = new MP4Downloader();
   activeRunners.set(task.id, { kind: 'mp4', instance: downloader });
 

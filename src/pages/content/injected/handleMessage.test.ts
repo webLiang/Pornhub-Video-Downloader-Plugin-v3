@@ -2,13 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SiteGetUrls } from './sites/types';
 
-const { getUrls, siteHandlers } = vi.hoisted(() => {
+const { getUrls, siteHandlers, site } = vi.hoisted(() => {
   const getUrls = vi.fn<SiteGetUrls>();
-  return { getUrls, siteHandlers: {} as Record<string, { getUrls: typeof getUrls }> };
+  return {
+    getUrls,
+    site: { curTopDomain: 'njav.com' },
+    siteHandlers: {} as Record<string, { getUrls: typeof getUrls }>,
+  };
 });
 
 vi.mock('./hostMapGetUrls', () => ({ default: siteHandlers }));
-vi.mock('@src/shared/utils', () => ({ curTopDomain: 'njav.com' }));
+vi.mock('@src/shared/utils', () => site);
 
 type RuntimeListener = Parameters<typeof chrome.runtime.onMessage.addListener>[0];
 let addListener: ReturnType<typeof vi.fn<(listener: RuntimeListener) => void>>;
@@ -23,6 +27,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  site.curTopDomain = 'njav.com';
+  delete siteHandlers['huangguoai.com'];
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -52,6 +58,30 @@ describe('video resource messages', () => {
       addListener.mock.calls[0][0]({ command: 'get_video_info', forceRefresh }, { id: 'test-extension' }, sendResponse);
       await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledOnce());
       expect(getUrls).toHaveBeenCalledWith({ forceRefresh: forceRefresh === true });
+    },
+  );
+
+  it.each(['huangguoai.com', 'njav.com'])(
+    'only exposes the episode list on Huangguo watch pages (%s)',
+    async domain => {
+      site.curTopDomain = domain;
+      siteHandlers[domain] = { getUrls };
+      getUrls.mockResolvedValue(videos);
+      history.replaceState(null, '', '/video/8248/ep-2/');
+      document.body.innerHTML =
+        '<script id="videoInitialData" type="application/json">{"id":"8248","title":"Drama","trackingEpisodes":{"1":{"episode":1},"2":{"episode":2}}}</script>';
+      try {
+        await import('./handleMessage');
+        const reply = vi.fn();
+        addListener.mock.calls[0][0]({ command: 'get_video_info' }, { id: 'test-extension' }, reply);
+        await vi.waitFor(() => expect(reply).toHaveBeenCalledOnce());
+        expect(reply.mock.calls[0][0].huangguoSeries).toEqual(
+          domain === 'huangguoai.com' ? { id: '8248', currentEpisode: 2, episodes: [1, 2], title: 'Drama' } : undefined,
+        );
+      } finally {
+        history.replaceState(null, '', '/watch');
+        document.body.innerHTML = '';
+      }
     },
   );
 

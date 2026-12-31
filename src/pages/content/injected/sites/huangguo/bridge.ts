@@ -27,8 +27,38 @@ export interface HuangguoPlaybackMedia {
 
 /** Accept numeric media ids the playback API will route, and reject path injection. */
 export function isHuangguoMediaId(value: string, maxLength: number): boolean {
-  if (!/^[1-9]\d*$/.test(value) || value.length > maxLength) return false;
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || value.length > maxLength) return false;
   return !(value.length === 19 && value > '9223372036854775807');
+}
+
+export const HUANGGUO_WATCH_PATH = /^\/(?:video|detail)\/(\d+)(?:\/ep-\d+)?\/?$/;
+
+export function isHuangguoEpisode(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
+}
+
+/** The service worker can request the same playback JSON after the watch tab closes. */
+export async function fetchHuangguoPlayback(
+  id: string,
+  episode: number,
+  origin: string,
+  signal?: AbortSignal,
+): Promise<HuangguoPlaybackMedia | null> {
+  const url = new URL(`/api/videos/${id}/episodes/${episode}/playback`, origin);
+  const response = await fetch(url.href, {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    cache: 'no-store',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!response.ok) {
+    console.warn('[huangguo] playback http status', response.status);
+    return null;
+  }
+  return readHuangguoPlayback(await response.json(), id, episode);
 }
 
 /** Preserve signed HTTP playlists and files; reject scripts and non-media URLs. */

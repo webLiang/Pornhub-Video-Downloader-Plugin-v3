@@ -1,32 +1,15 @@
 import {
   HUANGGUO_REQUEST_EVENT,
   HUANGGUO_RESPONSE_EVENT,
+  isHuangguoEpisode,
   isHuangguoMediaId,
-  readHuangguoPlayback,
+  fetchHuangguoPlayback,
   type HuangguoPlaybackMedia,
   type HuangguoPlaybackRequest,
   type HuangguoPlaybackResult,
 } from './bridge';
 
 const BRIDGE_FLAG = '__videoDownloaderHuangguoBridge';
-
-/** Ask the page's encrypted fetch hook for the current episode playlist. */
-export async function fetchHuangguoPlayback(id: string, episode: number): Promise<HuangguoPlaybackMedia | null> {
-  const url = new URL(`/api/videos/${id}/episodes/${episode}/playback`, location.origin);
-  const response = await fetch(url.href, {
-    method: 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  });
-  if (!response.ok) {
-    console.warn('[huangguo] playback http status', response.status);
-    return null;
-  }
-  return readHuangguoPlayback(await response.json(), id, episode);
-}
 
 /** Answer one isolated-world sniff with a fresh playback URL from the page context. */
 export async function answerHuangguoPlayback(event: Event): Promise<void> {
@@ -41,7 +24,7 @@ export async function answerHuangguoPlayback(event: Event): Promise<void> {
   let media: HuangguoPlaybackMedia | null = null;
   if (request.pageUrl === location.href) {
     try {
-      media = await fetchHuangguoPlayback(request.id, request.episode);
+      media = await fetchHuangguoPlayback(request.id, request.episode, location.origin);
     } catch (error) {
       console.warn('[huangguo] playback request failed', error);
     }
@@ -75,8 +58,6 @@ function isPlaybackRequest(value: HuangguoPlaybackRequest): boolean {
     value.requestId.length > 0 &&
     typeof value.pageUrl === 'string' &&
     isHuangguoMediaId(value.id, 19) &&
-    Number.isSafeInteger(value.episode) &&
-    value.episode > 0 &&
-    value.episode <= 2147483647
+    isHuangguoEpisode(value.episode)
   );
 }

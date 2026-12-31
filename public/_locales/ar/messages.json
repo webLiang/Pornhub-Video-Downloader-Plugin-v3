@@ -415,6 +415,22 @@
     "description": "popupFilenameEditHint",
     "message": "انقر لتعديل الاسم"
   },
+  "popupDownloadSeries": {
+    "description": "Download all episodes of a series, with episode count",
+    "message": "تنزيل المسلسل كاملًا ($1 حلقة)"
+  },
+  "popupAddingSeries": {
+    "description": "Busy state while adding episodes to the queue",
+    "message": "جارٍ إضافة الحلقات…"
+  },
+  "toastSeriesEnqueued": {
+    "description": "Newly queued episode count and total episode count",
+    "message": "تمت إضافة $1 من أصل $2 إلى قائمة التنزيل"
+  },
+  "toastSeriesAlreadyQueued": {
+    "description": "All episodes are already in the queue",
+    "message": "جميع الحلقات موجودة بالفعل في قائمة التنزيل"
+  },
   "popupChooseQuality": {
     "description": "popupChooseQuality",
     "message": "اختر الجودة"

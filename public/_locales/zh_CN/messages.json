@@ -415,6 +415,22 @@
     "description": "popupFilenameEditHint",
     "message": "点击名称可编辑"
   },
+  "popupDownloadSeries": {
+    "description": "Download all episodes of a series, with episode count",
+    "message": "下载整部剧（$1 集）"
+  },
+  "popupAddingSeries": {
+    "description": "Busy state while adding episodes to the queue",
+    "message": "正在加入队列…"
+  },
+  "toastSeriesEnqueued": {
+    "description": "Newly queued episode count and total episode count",
+    "message": "共 $2 集，本次加入队列 $1 集"
+  },
+  "toastSeriesAlreadyQueued": {
+    "description": "All episodes are already in the queue",
+    "message": "全部集数都已在队列中"
+  },
   "popupChooseQuality": {
     "description": "popupChooseQuality",
     "message": "选择清晰度"

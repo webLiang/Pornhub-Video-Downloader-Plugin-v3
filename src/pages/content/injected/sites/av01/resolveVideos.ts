@@ -66,13 +66,11 @@ export async function resolveAv01Videos(args: {
   const accessPromise = args.fetchText(buildAv01CdnAccessUrl(meta.id, geo, meta.forcedFlow === 3 ? 'wss' : undefined));
   // A stalled master must not reject the access-token request. Titles such as
   // SQTE-743 keep the master pending while the CDN variant is already ready.
-  const masterPromise = args.fetchText(masterUrl).then(
-    text => text,
-    error => {
-      console.warn('[av01] master playlist lookup failed', error);
-      return '';
-    },
-  );
+  let masterError: unknown;
+  const masterPromise = args.fetchText(masterUrl).catch(error => {
+    masterError = error;
+    return '';
+  });
   const [accessText, masterText] = await Promise.all([accessPromise, masterPromise]);
   const accessToken = parseAv01AccessToken(accessText);
   if (!accessToken) {
@@ -84,15 +82,12 @@ export async function resolveAv01Videos(args: {
   let playlistText = masterText;
   if (!isAv01HlsPlaylist(playlistText)) {
     playlistUrl = buildAv01GeneratedVariantUrl(meta.id, hb, accessToken);
-    try {
-      playlistText = await args.fetchText(playlistUrl);
-    } catch (error) {
-      console.warn('[av01] generated variant lookup failed', error);
-      return [];
-    }
+    playlistText = await args.fetchText(playlistUrl);
   }
 
   if (!isAv01HlsPlaylist(playlistText)) {
+    // Surface a failed lookup to the popup only after the fallback also proved unusable.
+    if (masterError) throw masterError;
     console.warn('[av01] playlist endpoint did not return HLS');
     return [];
   }

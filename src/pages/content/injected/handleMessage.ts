@@ -1,5 +1,7 @@
 // import exampleThemeStorage from '@src/shared/storages/exampleThemeStorage';
 import hostMapGetUrls from './hostMapGetUrls';
+import { getHuangguoSeries } from './sites/huangguo/getUrls';
+import huangguoDomains from './sites/huangguo/domains.json';
 import { curTopDomain } from '@src/shared/utils';
 import { AV01_CDN_ORIGIN } from './sites/av01/extractWatch';
 import { AV01_WSS_BRIDGE, encodeAv01WssBytes } from '@src/shared/av01Wss';
@@ -32,7 +34,8 @@ async function handleMessage() {
           const videoUrls = await hostMapGetUrls[curTopDomain]?.getUrls({
             forceRefresh: message.forceRefresh === true,
           });
-          sendResponse({ pageTitle, videoInfos: videoUrls || [] });
+          const huangguoSeries = huangguoDomains.includes(curTopDomain) ? getHuangguoSeries() : null;
+          sendResponse({ pageTitle, videoInfos: videoUrls || [], ...(huangguoSeries && { huangguoSeries }) });
         } catch (error) {
           console.warn('[content] resource fetch failed', error);
           sendResponse({ pageTitle, videoInfos: [], error: 'resource-fetch-failed' });

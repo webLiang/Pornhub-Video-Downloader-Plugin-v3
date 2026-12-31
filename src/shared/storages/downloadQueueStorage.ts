@@ -13,6 +13,10 @@ export type DownloadTask = {
   quality?: string;
   /** Page URL where the download was started */
   pageUrl?: string;
+  /** Identifies an episode even when the site's signed URL changes. */
+  huangguoEpisode?: { id: string; episode: number };
+  /** Batch tasks request fresh playback data when a download slot opens. */
+  resolveOnStart?: boolean;
   status: DownloadTaskStatus;
   createdAt: number;
   startedAt?: number;
@@ -64,11 +68,15 @@ type DownloadQueueState = {
 
 const defaultState: DownloadQueueState = { tasks: [] };
 
+export type DownloadTaskInput = Omit<
+  DownloadTask,
+  'id' | 'status' | 'createdAt' | 'progress' | 'finishNum' | 'targetSegment' | 'errorNum'
+>;
+
 type DownloadQueueStorage = BaseStorage<DownloadQueueState> & {
-  enqueue: (
-    task: Omit<DownloadTask, 'id' | 'status' | 'createdAt' | 'progress' | 'finishNum' | 'targetSegment' | 'errorNum'>,
-  ) => Promise<string>;
-  updateTask: (id: string, patch: Partial<DownloadTask>) => Promise<void>;
+  enqueue: (task: DownloadTaskInput) => Promise<string>;
+  enqueueMany: (tasks: DownloadTaskInput[]) => Promise<string[]>;
+  updateTask: (id: string, patch: Partial<DownloadTask>, expected?: DownloadTaskStatus) => Promise<boolean>;
   removeTask: (id: string) => Promise<void>;
   clearQueued: () => Promise<void>;
   clearErrors: () => Promise<void>;
@@ -79,31 +87,72 @@ const storage = createStorage<DownloadQueueState>('downloadQueueState', defaultS
   liveUpdate: true,
 });
 
-function genTaskId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+type QueueUpdate = Parameters<DownloadQueueStorage['set']>[0];
+let pendingUpdates: QueueUpdate[] = [];
+let currentWrite = Promise.resolve();
+
+/**
+ * The service worker is the sole queue writer. Apply progress, deletion and enqueue
+ * in call order, sharing one write for updates accumulated during the previous one.
+ * Read committed state because the live cache may be cold or receive a delayed change.
+ */
+async function flushUpdates(): Promise<void> {
+  const updates = pendingUpdates;
+  pendingUpdates = [];
+  const previous = await storage.get();
+  let next = previous;
+  for (const update of updates) {
+    next = typeof update === 'function' ? await update(next) : update;
+  }
+  if (next !== previous) await storage.set(next);
+}
+
+function set(update: QueueUpdate): Promise<void> {
+  pendingUpdates.push(update);
+  if (pendingUpdates.length === 1) currentWrite = currentWrite.then(flushUpdates, flushUpdates);
+  return currentWrite;
 }
 
 /** Same naming as video-download-core/opfs-task-cache (stable OPFS name per task). */
-function buildOpfsFileNameForTask(taskId: string, format: DownloadTaskFormat): string {
+export function buildOpfsFileNameForTask(taskId: string, format: DownloadTaskFormat): string {
   const safe = taskId.replace(/[^a-zA-Z0-9_-]/g, '_');
   const ext = format === 'm3u8' ? 'ts' : format === 'webm' ? 'webm' : 'mp4';
   return `vd-ext-${safe}.${ext}`;
 }
 
-const downloadQueueStorage: DownloadQueueStorage = {
-  ...storage,
+function episodeKey({ huangguoEpisode }: DownloadTaskInput): string | undefined {
+  return huangguoEpisode && `${huangguoEpisode.id}:${huangguoEpisode.episode}`;
+}
 
-  enqueue: async task => {
-    const id = genTaskId();
-    const opfsCacheFileName = buildOpfsFileNameForTask(id, task.format);
-    await storage.set(state => {
-      const next: DownloadTask = {
+/** The single-task API returns a matching task id. Batch callers count only new tasks. */
+async function enqueueTasks(inputs: DownloadTaskInput[], includeExisting: boolean): Promise<string[]> {
+  const ids: string[] = [];
+  await set(state => {
+    const existing = new Map<string, string>();
+    for (const task of state.tasks) {
+      const key = episodeKey(task);
+      if (key && task.status !== 'error') existing.set(key, task.id);
+    }
+    const added: DownloadTask[] = [];
+    for (const task of inputs) {
+      const key = episodeKey(task);
+      const duplicate = key && existing.get(key);
+      if (duplicate) {
+        if (includeExisting) ids.push(duplicate);
+        continue;
+      }
+      const id = crypto.randomUUID();
+      ids.push(id);
+      if (key) existing.set(key, id);
+      added.push({
         id,
         url: task.url,
         fileName: task.fileName || '',
         format: task.format,
         quality: task.quality,
         pageUrl: task.pageUrl,
+        huangguoEpisode: task.huangguoEpisode,
+        resolveOnStart: task.resolveOnStart,
         headers: task.headers,
         fallbackUrls: task.fallbackUrls,
         status: 'queued',
@@ -112,30 +161,41 @@ const downloadQueueStorage: DownloadQueueStorage = {
         finishNum: 0,
         targetSegment: task.format === 'm3u8' ? 0 : 1,
         errorNum: 0,
-        opfsCacheFileName,
-      };
-      return { tasks: [...state.tasks, next] };
+        opfsCacheFileName: buildOpfsFileNameForTask(id, task.format),
+      });
+    }
+    return added.length ? { tasks: [...state.tasks, ...added] } : state;
+  });
+  return ids;
+}
+
+const downloadQueueStorage: DownloadQueueStorage = {
+  ...storage,
+  get: () => currentWrite.then(storage.get, storage.get),
+  set,
+  enqueue: async task => (await enqueueTasks([task], true))[0],
+  enqueueMany: tasks => enqueueTasks(tasks, false),
+
+  // Check the status inside the serialized write so a stale scheduler pass cannot
+  // claim a task the user has already removed from the waiting queue.
+  updateTask: async (id, patch, expected) => {
+    let changed = false;
+    await set(state => {
+      const index = state.tasks.findIndex(task => task.id === id);
+      if (index < 0 || (expected && state.tasks[index].status !== expected)) return state;
+      const tasks = state.tasks.slice();
+      tasks[index] = { ...tasks[index], ...patch };
+      changed = true;
+      return { tasks };
     });
-    return id;
+    return changed;
   },
 
-  updateTask: async (id, patch) => {
-    await storage.set(state => ({
-      tasks: state.tasks.map(t => (t.id === id ? { ...t, ...patch } : t)),
-    }));
-  },
+  removeTask: id => set(state => ({ tasks: state.tasks.filter(t => t.id !== id) })),
 
-  removeTask: async id => {
-    await storage.set(state => ({ tasks: state.tasks.filter(t => t.id !== id) }));
-  },
+  clearQueued: () => set(state => ({ tasks: state.tasks.filter(t => t.status !== 'queued') })),
 
-  clearQueued: async () => {
-    await storage.set(state => ({ tasks: state.tasks.filter(t => t.status !== 'queued') }));
-  },
-
-  clearErrors: async () => {
-    await storage.set(state => ({ tasks: state.tasks.filter(t => t.status !== 'error') }));
-  },
+  clearErrors: () => set(state => ({ tasks: state.tasks.filter(t => t.status !== 'error') })),
 };
 
 export default downloadQueueStorage;

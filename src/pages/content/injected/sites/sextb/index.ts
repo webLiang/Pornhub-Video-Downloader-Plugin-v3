@@ -1,0 +1,1 @@
+export { getSextbUrls } from './getUrls';
