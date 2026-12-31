@@ -2,11 +2,7 @@
 
 **भाषाएँ / Languages**
 
-- **中文**：[README.zh_CN.md](README.zh_CN.md)
-- **English**：[README.md](README.md)
-- **Español**：[README.es.md](README.es.md)
-- **हिन्दी**（वर्तमान）：[README.hi.md](README.hi.md)
-- **العربية**：[README.ar.md](README.ar.md)
+[中文](README.zh_CN.md) · [English](README.md) · [Español](README.es.md) · **[हिन्दी](README.hi.md)** · [العربية](README.ar.md)
 
 Chrome एक्सटेंशन, Pornhub वीडियो डाउनलोड के लिए, और Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo, Huangguo H5 तथा Huangdou से मल्टी-रेज़ोल्यूशन डाउनलोड के लिए।
 
@@ -38,7 +34,7 @@ Chrome एक्सटेंशन, Pornhub वीडियो डाउनल�
 - एक्सटेंशन वीडियो पेज में JS inject करके वास्तविक stream URL निकालता है और डाउनलोड लिंक बनाता है।
 
 <p align="center">
-  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="Pornhub वीडियो डाउनलोडर का मल्टी-रेज़ोल्यूशन चयन" width="320" />
+  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="Pornhub वीडियो डाउनलोडर का मल्टी-रेज़ोल्यूशन चयन" width="256" />
 </p>
 
 ---
@@ -55,14 +51,16 @@ Chrome एक्सटेंशन, Pornhub वीडियो डाउनल�
 > **PC वीडियो डाउनलोडर एक्सटेंशन:** **https://www.quetta.net/products/pcextension**
 
 <p align="center">
-  <img src="./images/vC9a0X1ijXbch5Nqw4EvBAPjg.avif" alt="Quetta मोबाइल ब्राउज़र में Pornhub वीडियो डाउनलोडर" width="240" />
+  <a href="https://www.quetta.net/">
+    <img src="./images/hi/quetta-android.webp" alt="Android के लिए Quetta ब्राउज़र में Chrome एक्सटेंशन और विज्ञापन ब्लॉक करने की सुविधा" width="560" />
+  </a>
 </p>
 
 Quetta एक आधिकारिक मल्टी-प्लेटफ़ॉर्म वीडियो डाउनलोडर एक्सटेंशन भी देता है — **YouTube · Twitter/X · Facebook · Bilibili · TikTok · Instagram · Vimeo** आदि पर काम करता है, और इस प्लगइन का डेस्कटॉप पर बढ़िया साथी है।
 
 <p align="center">
   <a href="https://www.quetta.net/products/pcextension">
-    <img src="./images/VBO44eHR7bku11CTLJORKU6Ryo.webp" alt="Quetta Video Downloader" width="320" />
+    <img src="./images/hi/quetta-video-downloader.webp" alt="Chrome के लिए Quetta वीडियो डाउनलोडर से मुफ़्त और तेज़ डाउनलोड" width="560" />
   </a>
 </p>
 
@@ -103,6 +101,7 @@ Quetta एक आधिकारिक मल्टी-प्लेटफ़ॉ�
 | 123AV | 123av.com |
 | AV01 | av01.media |
 | NJAV | njav.com |
+| SexTB | sextb.net |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
@@ -115,9 +114,13 @@ AV01: `/jp/video/{id}/...` जैसा वॉच पेज खोलें। �
 
 NJAV: `/zh/xvideos/{code}` जैसा वॉच पेज खोलें।
 
+SexTB पर डाउनलोड तभी काम करता है जब आपने F4 सर्वर चुना हो। अगर वीडियो कई भागों में है, तो पहले पेज पर अपनी पसंद का भाग चुनें और फिर एक्सटेंशन खोलें।
+
 Huangdou: https://hdmgdj.com/ से H5 देखने का लिंक खोलें, एपिसोड चलाएँ और फिर एक्सटेंशन खोलें। पता सूची वाले पृष्ठ पर वीडियो नहीं है।
 
 Huangguo: इन डोमेन के वॉच पेज पर एक्सटेंशन खोलें। `00b4b.adihsppe.cc` और `0b5041.dfyywnzli.cc` जैसे बदलते सबडोमेन रजिस्ट्रबल डोमेन से मेल खाते हैं। `hgai12.com`, `huangguoai.pages.dev` और `huang-guo.pages.dev` सिर्फ पता दिखाते हैं, उन पर वीडियो नहीं है।
+
+Huangguo पर कई एपिसोड वाली सीरीज़ का कोई भी एपिसोड खोलें और एक्सटेंशन में **पूरी सीरीज़ डाउनलोड करें** चुनें। एपिसोड क्रम से कतार में जुड़ते हैं। इसके बाद आप टैब बंद कर सकते हैं। जो एपिसोड पहले से कतार में हैं, डाउनलोड हो रहे हैं या रुके हुए हैं, वे दोबारा नहीं जुड़ते। हर डाउनलोड शुरू होते समय नया लिंक मिलता है।
 
 Huangguo H5: `/pc/pages/player/player` खोलें (मोबाइल पर `/pages/player/player`)। `120314.hgdjh65.lol` जैसा होस्ट `hgdjh65.lol` से मेल खाता है; `hgdjh64.lol` दूसरा लाइव फ्रंट है। `dj687.com`, `hgdj90.com` और `hgdj92.com` डाउनलोड या पता पृष्ठ हैं, उन पर प्लेयर नहीं है।
 

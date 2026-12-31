@@ -2,11 +2,7 @@
 
 **语言 / Languages**
 
-- **中文**（当前）：[README.zh_CN.md](README.zh_CN.md)
-- **English**：[README.md](README.md)
-- **Español**：[README.es.md](README.es.md)
-- **हिन्दी**：[README.hi.md](README.hi.md)
-- **العربية**：[README.ar.md](README.ar.md)
+**[中文](README.zh_CN.md)** · [English](README.md) · [Español](README.es.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 Chrome 插件，支持 Pornhub 等站点视频**多分辨率下载**。因[原仓库](https://github.com/zgao264/Pornhub-Video-Downloader-Plugin)长期未更新且 2024 Manifest V2 即将弃用，故维护此仓库。
 
@@ -36,7 +32,7 @@ Chrome 插件，支持 Pornhub 等站点视频**多分辨率下载**。因[原�
 - 通过向视频页注入 JS 获取真实流地址并提取下载链接。
 
 <p align="center">
-  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="插件截图" width="320" />
+  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="插件截图" width="256" />
 </p>
 
 ---
@@ -53,14 +49,16 @@ Chrome 插件，支持 Pornhub 等站点视频**多分辨率下载**。因[原�
 > **PC 端视频下载插件：** **https://www.quetta.net/products/pcextension**
 
 <p align="center">
-  <img src="./images/vC9a0X1ijXbch5Nqw4EvBAPjg.avif" alt="Quetta 移动端浏览器" width="240" />
+  <a href="https://www.quetta.net/">
+    <img src="./images/zh_CN/quetta-android.webp" alt="Quetta 安卓浏览器，支持安装 Chrome 扩展和拦截广告" width="560" />
+  </a>
 </p>
 
 Quetta 同时提供一款官方的多平台视频下载插件，支持 **YouTube · Twitter/X · Facebook · Bilibili · 抖音 / TikTok · Instagram · Vimeo** 等主流站点，作为本插件在桌面端的补充使用。
 
 <p align="center">
   <a href="https://www.quetta.net/products/pcextension">
-    <img src="./images/VBO44eHR7bku11CTLJORKU6Ryo.webp" alt="Quetta Video Downloader" width="320" />
+    <img src="./images/zh_CN/quetta-video-downloader.webp" alt="Quetta 视频下载器，免费高速下载网页视频" width="560" />
   </a>
 </p>
 
@@ -101,6 +99,7 @@ Quetta 同时提供一款官方的多平台视频下载插件，支持 **YouTube
 | 123AV | 123av.com |
 | AV01 | av01.media |
 | NJAV | njav.com |
+| SexTB | sextb.net |
 | 糖心 Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | 黄果短剧 | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
@@ -113,9 +112,13 @@ AV01：打开播放页（例如 `/jp/video/{id}/...`）。下载使用页面播�
 
 NJAV：打开播放页（例如 `/zh/xvideos/{code}`）。
 
+SexTB 仅支持下载当前选中的 F4 线路视频。视频分为多段时，先在播放页切换到要下载的分段，再打开插件。
+
 黄豆：从 https://hdmgdj.com/ 进入「在线 H5 观看」线路，开始播放当前集后打开插件。地址发布页本身没有可下载的视频。
 
 黄果：在这些域名的播放页打开插件。`00b4b.adihsppe.cc`、`0b5041.dfyywnzli.cc` 这类轮换子域按根域匹配。`hgai12.com`、`huangguoai.pages.dev`、`huang-guo.pages.dev` 只发布地址，页面上没有视频。
+
+在黄果多集短剧的任意一集打开插件，点击**下载整部剧**。插件按集号依次加入队列，跳过已在等待、下载中或已暂停的集数。入队后可以关闭播放页。后台按「同时下载数」运行，轮到每集时再获取播放地址。
 
 黄果 H5：打开 `/pc/pages/player/player`（手机是 `/pages/player/player`）。`120314.hgdjh65.lol` 这类子域按 `hgdjh65.lol` 匹配，另一条在用的根域是 `hgdjh64.lol`。`dj687.com`、`hgdj90.com`、`hgdj92.com` 只是下载或地址页，没有播放器。
 

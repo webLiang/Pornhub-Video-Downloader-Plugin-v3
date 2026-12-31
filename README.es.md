@@ -2,11 +2,7 @@
 
 **Idiomas / Languages**
 
-- **中文**：[README.zh_CN.md](README.zh_CN.md)
-- **English**：[README.md](README.md)
-- **Español**（actual）：[README.es.md](README.es.md)
-- **हिन्दी**：[README.hi.md](README.hi.md)
-- **العربية**：[README.ar.md](README.ar.md)
+[中文](README.zh_CN.md) · [English](README.md) · **[Español](README.es.md)** · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 Extensión de Chrome para descargar videos de Pornhub, y también en múltiples resoluciones desde Xvideos, XNXX, xHamster, RedTube, MissAV, 123AV, AV01, NJAV, Tangxin Vlog, Rou.video, Huangguo, Huangguo H5 y Huangdou.
 
@@ -38,7 +34,7 @@ Este repositorio continúa después de que el [proyecto original](https://github
 - La extensión inyecta JS en la página del video para obtener la URL real del stream y extraer el enlace de descarga.
 
 <p align="center">
-  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="Selector de resolución del descargador de videos de Pornhub" width="320" />
+  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="Selector de resolución del descargador de videos de Pornhub" width="256" />
 </p>
 
 ---
@@ -55,14 +51,16 @@ Para usar esta extensión en **móvil/tablet**, necesitas un navegador que permi
 > **Extensión PC para descargar video:** **https://www.quetta.net/products/pcextension**
 
 <p align="center">
-  <img src="./images/vC9a0X1ijXbch5Nqw4EvBAPjg.avif" alt="Uso del descargador de videos de Pornhub en el navegador móvil Quetta" width="240" />
+  <a href="https://www.quetta.net/">
+    <img src="./images/es/quetta-android.webp" alt="Quetta para Android con extensiones de Chrome y bloqueo de anuncios" width="560" />
+  </a>
 </p>
 
 Quetta también ofrece una extensión oficial multiplataforma para descargar video — compatible con **YouTube · Twitter/X · Facebook · Bilibili · TikTok · Instagram · Vimeo** y más, un complemento útil de este plugin en el escritorio.
 
 <p align="center">
   <a href="https://www.quetta.net/products/pcextension">
-    <img src="./images/VBO44eHR7bku11CTLJORKU6Ryo.webp" alt="Quetta Video Downloader" width="320" />
+    <img src="./images/es/quetta-video-downloader.webp" alt="Quetta Video Downloader para Chrome con descargas rápidas y gratuitas" width="560" />
   </a>
 </p>
 
@@ -103,6 +101,7 @@ Se pueden descargar los videos de los sitios de abajo. También se incluyen los 
 | 123AV | 123av.com |
 | AV01 | av01.media |
 | NJAV | njav.com |
+| SexTB | sextb.net |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
@@ -115,9 +114,13 @@ AV01: abre una página de reproducción como `/jp/video/{id}/...`. La descarga u
 
 NJAV: abre una página de reproducción como `/zh/xvideos/{code}`.
 
+En SexTB, solo puedes descargar vídeos si tienes seleccionado el servidor F4. Si el vídeo tiene varias partes, elige la que quieras en la página antes de abrir la extensión.
+
 Huangdou: abre una ruta H5 desde https://hdmgdj.com/, reproduce el episodio y abre la extensión. La página de direcciones no contiene vídeos.
 
 Huangguo: abre una página de reproducción en estos dominios. Los subdominios rotativos como `00b4b.adihsppe.cc` y `0b5041.dfyywnzli.cc` coinciden con el dominio registrable. `hgai12.com`, `huangguoai.pages.dev` y `huang-guo.pages.dev` solo publican direcciones y no tienen vídeo.
+
+En una página de Huangguo con varios episodios, abre la extensión y elige **Descargar la serie completa**. Los episodios se añaden a la cola en orden. Cuando estén en la cola, puedes cerrar la pestaña. La extensión omite los episodios en espera, en descarga o en pausa y obtiene un enlace nuevo al iniciar cada descarga.
 
 Huangguo H5: abre `/pc/pages/player/player` (en el móvil, `/pages/player/player`). Un host como `120314.hgdjh65.lol` coincide con `hgdjh65.lol`; `hgdjh64.lol` es el otro frente activo. `dj687.com`, `hgdj90.com` y `hgdj92.com` son páginas de descarga o de direcciones y no tienen reproductor.
 

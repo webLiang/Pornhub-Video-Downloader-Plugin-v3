@@ -2,11 +2,7 @@
 
 **اللغات / Languages**
 
-- **中文**：[README.zh_CN.md](README.zh_CN.md)
-- **English**：[README.md](README.md)
-- **Español**：[README.es.md](README.es.md)
-- **हिन्दी**：[README.hi.md](README.hi.md)
-- **العربية**（الحالي）：[README.ar.md](README.ar.md)
+[中文](README.zh_CN.md) · [English](README.md) · [Español](README.es.md) · [हिन्दी](README.hi.md) · **[العربية](README.ar.md)**
 
 إضافة Chrome لتنزيل فيديو Pornhub، والتنزيل بدقات متعددة من Xvideos وXNXX وxHamster وRedTube وMissAV و123AV وAV01 وNJAV وTangxin Vlog وRou.video وHuangguo وHuangguo H5 وHuangdou.
 
@@ -38,7 +34,7 @@
 - تقوم الإضافة بحقن JS داخل صفحة الفيديو لاستخراج رابط البث الحقيقي وتوليد رابط التنزيل.
 
 <p align="center">
-  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="واجهة اختيار الدقة في أداة تنزيل فيديو Pornhub" width="320" />
+  <img src="./images/ScreenShot_2026-01-30_115236_135.png" alt="واجهة اختيار الدقة في أداة تنزيل فيديو Pornhub" width="256" />
 </p>
 
 ---
@@ -55,14 +51,16 @@
 > **إضافة تنزيل الفيديو على الكمبيوتر:** **https://www.quetta.net/products/pcextension**
 
 <p align="center">
-  <img src="./images/vC9a0X1ijXbch5Nqw4EvBAPjg.avif" alt="استخدام أداة تنزيل فيديو Pornhub في متصفح Quetta للجوال" width="240" />
+  <a href="https://www.quetta.net/">
+    <img src="./images/ar/quetta-android.webp" alt="متصفح Quetta لأندرويد مع دعم إضافات Chrome وحظر الإعلانات" width="560" />
+  </a>
 </p>
 
 تقدّم Quetta أيضًا إضافة رسمية لتنزيل الفيديو متعددة المنصات — تعمل على **YouTube · Twitter/X · Facebook · Bilibili · TikTok · Instagram · Vimeo** والمزيد، وهي رفيق عملي لهذه الإضافة على سطح المكتب.
 
 <p align="center">
   <a href="https://www.quetta.net/products/pcextension">
-    <img src="./images/VBO44eHR7bku11CTLJORKU6Ryo.webp" alt="Quetta Video Downloader" width="320" />
+    <img src="./images/ar/quetta-video-downloader.webp" alt="إضافة Quetta لمتصفح Chrome لتنزيل الفيديو بسرعة ومجانًا" width="560" />
   </a>
 </p>
 
@@ -103,6 +101,7 @@
 | 123AV | 123av.com |
 | AV01 | av01.media |
 | NJAV | njav.com |
+| SexTB | sextb.net |
 | Tangxin Vlog | tangxinvlog.app |
 | Rou.video | rou.video |
 | Huangguo | huangguoai.com · huangguoai.io · adihsppe.cc · dfyywnzli.cc · hdylxmbk.cc · ediayikma.cc |
@@ -115,9 +114,13 @@ AV01: افتح صفحة مشاهدة مثل `/jp/video/{id}/...`. يستخدم �
 
 NJAV: افتح صفحة مشاهدة مثل `/zh/xvideos/{code}`.
 
+على SexTB، لا يعمل التنزيل إلا عند اختيار خادم F4. إذا كان الفيديو مقسّمًا إلى عدة أجزاء، فاختر الجزء المطلوب في صفحة المشاهدة ثم افتح الإضافة.
+
 Huangdou: افتح أحد روابط المشاهدة H5 من https://hdmgdj.com/ وشغّل الحلقة ثم افتح الإضافة. صفحة العناوين نفسها لا تحتوي على فيديو.
 
 Huangguo: افتح صفحة المشاهدة على هذه النطاقات. النطاقات الفرعية المتبدلة مثل `00b4b.adihsppe.cc` و`0b5041.dfyywnzli.cc` تطابق النطاق القابل للتسجيل. صفحات `hgai12.com` و`huangguoai.pages.dev` و`huang-guo.pages.dev` تنشر العناوين فقط ولا تحتوي على فيديو.
+
+في صفحة مشاهدة مسلسل متعدد الحلقات على Huangguo، افتح الإضافة واختر **تنزيل المسلسل كاملًا**. تُضاف الحلقات بالترتيب، ويمكنك إغلاق علامة التبويب بعد إضافتها. تتخطى الإضافة الحلقات التي تنتظر التنزيل أو يجري تنزيلها أو أُوقف تنزيلها مؤقتًا، وتجلب رابطًا جديدًا عند بدء تنزيل كل حلقة.
 
 Huangguo H5: افتح `/pc/pages/player/player` (وعلى الهاتف `/pages/player/player`). مضيف مثل `120314.hgdjh65.lol` يطابق `hgdjh65.lol`، و`hgdjh64.lol` هو الواجهة الحية الأخرى. `dj687.com` و`hgdj90.com` و`hgdj92.com` صفحات تنزيل أو عناوين وليس فيها مشغل.
 
