@@ -8,7 +8,7 @@ description: Build CRX/ZIP, commit, tag, push, and create GitHub Release (webLia
 Publish a GitHub Release: https://github.com/webLiang/Pornhub-Video-Downloader-Plugin-v3/releases
 
 **Script**: `scripts/github-release.mjs`  
-**One-shot command**: `pnpm release:github:full` (= build → notes → commit → tag → gh release → push)  
+**One-shot command**: `pnpm release:github:full` (= build → notes → commit → tag → atomic push → gh release)
 **Notes only**: `pnpm release:github:notes` (= regenerate notes, no build/commit/tag)  
 **Version**: root `package.json` `version` (must be bumped; `v<version>` must not already exist on GitHub)
 
@@ -60,8 +60,8 @@ node scripts/github-release.mjs --full
    - key prefixes + changed file paths (so uncommitted UI still appears)
 3. `git add -A && git commit -m "chore: release v<version>"` (skip if tree already clean)
 4. Create annotated tag `v<version>`
-5. `gh release create` with `.crx`, `.zip`, release notes
-6. `git push origin <current-branch>` + `git push origin v<version>`
+5. Push the current branch and annotated tag together using `git push --atomic`.
+6. Run `gh release create --verify-tag` with the CRX, ZIP and release notes.
 
 Requires `gh` CLI, `git_write`, and network permissions.
 
@@ -142,7 +142,7 @@ Do **not** map a site extractor path to an “added site X” theme. A later HLS
 |------|-------------|
 | `--full` | `--publish --commit --push` |
 | `--commit` | Commit before tagging |
-| `--push` | Push branch + tag after `gh release create` |
+| `--push` | Push branch + tag before `gh release create` |
 | `--body-file <path>` | Full release body (skip auto-generation) |
 | `--notes-file <path>` | Append to auto-generated notes |
 | `--commit-message <msg>` | Custom commit message |
@@ -186,4 +186,4 @@ After a successful full release, report:
 - **Do not** republish an existing GitHub Release for the same tag without bumping version. Editing notes in place with `gh release edit` is allowed.
 - **Do not** use `--full` if `package.json` version was not bumped.
 - **Do not** ship notes that hide a popup redesign behind the generic fallback.
-- If `gh release create` fails, fix and retry; delete local tag with `git tag -d vX.Y.Z` if needed.
+- If publication fails, compare the remote tag commit with HEAD and inspect the release and assets. Resume missing steps only. Keep existing tags intact.

@@ -3,7 +3,7 @@
  * Build CRX/ZIP artifacts and create a GitHub Release with auto-generated notes.
  * Notes: detailed git Changes + multilingual user-facing highlights (not raw i18n key diffs).
  */
-import { execSync, spawnSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,34 @@ const GENERIC_IMPROVEMENTS = {
  * Extend when adding major UI features so multilingual sections stay accurate.
  */
 const THEME_HIGHLIGHTS = {
+  huangguoSeries: {
+    en: 'On Huangguo, select “Download full series” from any episode. The queue adds episodes in order, skips those already queued, downloading or paused, and keeps running after you close the tab.',
+    zh_CN: '在黄果任意一集的播放页点击「下载整部剧」，即可按集号加入队列。已在等待、下载中或已暂停的集数会自动跳过，关掉播放页后仍可继续下载。',
+    es: 'En Huangguo, pulsa «Descargar la serie completa» desde cualquier episodio. Los episodios se añaden en orden y se omiten los que ya están en espera, en descarga o en pausa. Puedes cerrar la pestaña.',
+    ar: 'في Huangguo، اختر «تنزيل المسلسل كاملًا» من أي حلقة. تُضاف الحلقات بالترتيب مع تخطّي الحلقات المنتظرة أو الجاري تنزيلها أو المتوقفة مؤقتًا. يستمر التنزيل بعد إغلاق التبويب.',
+    hi: 'Huangguo पर किसी भी एपिसोड से “पूरी सीरीज़ डाउनलोड करें” चुनें। एपिसोड क्रम से जुड़ते हैं। जो पहले से कतार में हैं, डाउनलोड हो रहे हैं या रुके हुए हैं, वे दोबारा नहीं जुड़ते। टैब बंद करने पर भी डाउनलोड चलता रहता है।',
+  },
+  sextbF4: {
+    en: 'SexTB now supports downloads from the selected F4 player. For videos with multiple parts, choose the part you want before opening the extension.',
+    zh_CN: '新增 SexTB 当前选中 F4 线路的下载支持。分段视频请先在播放页选好分段，再打开插件。',
+    es: 'En SexTB ya puedes descargar desde el reproductor F4 seleccionado. Si el video tiene varias partes, elige la que quieras antes de abrir la extensión.',
+    ar: 'يمكنك الآن التنزيل من مشغّل F4 المحدد في SexTB. إذا كان الفيديو مقسّمًا إلى أجزاء، فاختر الجزء المطلوب قبل فتح الإضافة.',
+    hi: 'अब SexTB पर चुने हुए F4 प्लेयर से डाउनलोड कर सकते हैं। अगर वीडियो के कई हिस्से हैं, तो एक्सटेंशन खोलने से पहले मनचाहा हिस्सा चुनें।',
+  },
+  av01PlaylistRetry: {
+    en: 'If AV01 cannot load either the main playlist or its backup, the popup reports the error so you can retry the scan.',
+    zh_CN: '修复 AV01 主播放列表和备用列表均获取失败时误报「未找到视频」的问题。弹窗会提示获取失败，可点击「重试」。',
+    es: 'Si AV01 no puede cargar ni la lista principal ni la de respaldo, la ventana de la extensión muestra el error y permite volver a buscar.',
+    ar: 'إذا تعذّر تحميل قائمتي التشغيل الأساسية والاحتياطية في AV01، تعرض النافذة الخطأ وتتيح لك إعادة المحاولة.',
+    hi: 'AV01 की मुख्य और वैकल्पिक प्लेलिस्ट दोनों लोड न होने पर पॉपअप में त्रुटि दिखती है और आप फिर से स्कैन कर सकते हैं।',
+  },
+  readmeBanners: {
+    en: 'Switch languages from a single row in the README. All five languages have smaller, clickable Quetta banners linking to the Android browser and Chrome extension.',
+    zh_CN: '项目主页的语言切换改为横排。五种语言各有对应的 Quetta 配图，点击即可前往安卓浏览器或 Chrome 扩展页面。',
+    es: 'El README reúne los idiomas en una sola fila. En los cinco idiomas, las imágenes de Quetta enlazan al navegador para Android y a la extensión de Chrome.',
+    ar: 'يمكنك تبديل اللغات من صف واحد في README. وفي اللغات الخمس، تنقلك صور Quetta إلى صفحتي متصفح أندرويد وإضافة Chrome.',
+    hi: 'README में अब पाँचों भाषाओं के लिंक एक ही पंक्ति में हैं। हर भाषा में Quetta की तस्वीरों से Android ब्राउज़र और Chrome एक्सटेंशन के पेज खुलते हैं।',
+  },
   popupRedesign: {
     en: 'Redesigned the popup: a download-settings bar (folder + tolerance summary), a quality list with Download and Copy on each item, click-to-rename filename, and a clearer empty state when no video is found. The queue header shows that up to 6 downloads can run at once.',
     zh_CN: '弹窗改版：顶部下载设置栏（默认目录 + 缺段容忍摘要）、清晰度列表（每项可下载/复制）、点击即可改文件名，以及没有资源时的空状态。队列标题标明最多同时下载 6 个任务。',
@@ -238,6 +266,10 @@ const THEME_HIGHLIGHTS = {
 
 /** Map i18n message keys to release themes (used with locale diffs vs previous tag). */
 const KEY_TO_THEME = {
+  popupDownloadSeries: 'huangguoSeries',
+  popupAddingSeries: 'huangguoSeries',
+  toastSeriesEnqueued: 'huangguoSeries',
+  toastSeriesAlreadyQueued: 'huangguoSeries',
   taskSpeed: 'downloadSpeed',
   taskQuality: 'taskDetails',
   taskFormat: 'taskDetails',
@@ -299,6 +331,7 @@ const KEY_TO_THEME = {
  * Longest matching prefix wins so taskActionSavePartial maps before taskAction.
  */
 const KEY_PREFIX_TO_THEME = [
+  { prefix: 'toastSeries', theme: 'huangguoSeries' },
   { prefix: 'downloadConcurrency', theme: 'downloadConcurrency' },
   { prefix: 'popupConcurrency', theme: 'downloadConcurrency' },
   { prefix: 'toastResumeQueued', theme: 'downloadConcurrency' },
@@ -332,9 +365,7 @@ const KEY_PREFIX_TO_THEME = [
  * (a later tweak would wrongly claim the site is new).
  */
 const FILE_THEME_RULES = [
-  { theme: 'taskCardActions', test: /src\/pages\/popup\/components\/DownloadTaskCard/ },
-  // downloadSettingsStorage holds both tolerance and concurrency; map those from locale keys.
-  { theme: 'partialSave', test: /downloadHistoryStorage|downloadQueueStorage/ },
+  // Shared task cards and queue stores serve several features. Use their message keys or commits.
   { theme: 'missavRecentCdn', test: /sites\/missav\/extractPacked\.ts$/ },
   { theme: 'popupNoticeHold', test: /popup\/components\/Toast\.tsx$/ },
 ];
@@ -348,11 +379,15 @@ const CHANGE_AREAS = [
   },
   { label: 'Site extractors', test: /sites\// },
   { label: 'Locales', test: /^public\/_locales\// },
-  { label: 'Docs', test: /^README/ },
+  { label: 'Docs', test: /^README|^images\/[^/]+\/quetta-/ },
 ];
 
 /** Match commit subject/body text to release themes. */
 const COMMIT_THEME_RULES = [
+  { theme: 'huangguoSeries', test: /queue full Huangguo series/i },
+  { theme: 'sextbF4', test: /\bsupport SexTB F4\b/i },
+  { theme: 'av01PlaylistRetry', test: /fix AV01 playlist retries|support SexTB F4 and fix AV01 downloads/i },
+  { theme: 'readmeBanners', test: /localize README banners and compact language navigation/i },
   { theme: 'popupRedesign', test: /popup.*(ui|redesign)|DownloadTaskCard|quality picker|empty state|queueConcurrency|弹窗改版/i },
   { theme: 'downloadTolerance', test: /tolerance|missing segment|maxMissingPercent|缺段/i },
   { theme: 'taskCardActions', test: /save downloaded part|taskActionMore|copy (source )?page URL|Copy resource|更多操作/i },
@@ -454,7 +489,7 @@ Options:
   --publish              Create git tag and GitHub release (requires gh CLI)
   --full                 Shorthand: --publish --commit --push (one-shot release)
   --commit               git add -A && git commit before tagging (use with --publish)
-  --push                 git push current branch + release tag after publish
+  --push                 Push the current branch and annotated tag before publishing
   --skip-build           Skip pnpm build:crx (use to regenerate notes only)
   --body-file <path>     Use this markdown as the full release notes (skip auto-generation)
   --notes-file <path>    Append custom markdown to auto-generated release notes
@@ -892,35 +927,22 @@ function commitRelease(version, commitMessage) {
   return true;
 }
 
-/** Push current branch and release tag to origin. */
+/** Push both refs together so GitHub never creates a tag on a stale default branch. */
 function pushRelease(tag) {
-  const branch = run('git rev-parse --abbrev-ref HEAD');
-  runOrExit(`git push origin ${branch}`, { inherit: true });
-
-  const tagPush = spawnSync(`git push origin ${tag}`, {
+  const branch = run('git symbolic-ref --short HEAD');
+  execFileSync('git', ['push', '--atomic', 'origin', `HEAD:refs/heads/${branch}`, `refs/tags/${tag}`], {
     cwd: ROOT,
-    shell: true,
-    stdio: ['pipe', 'pipe', 'pipe'],
+    stdio: 'inherit',
   });
-  if (tagPush.status === 0) {
-    console.log(`Pushed branch ${branch} and tag ${tag} to origin.`);
-    return;
-  }
-
-  const stderr = tagPush.stderr?.toString() || '';
-  if (stderr.includes('already exists') || stderr.includes('rejected')) {
-    console.warn(`Tag ${tag} already exists on origin; branch push succeeded, skipping tag push.`);
-    return;
-  }
-
-  console.error(stderr || `git push origin ${tag} failed`);
-  process.exit(tagPush.status || 1);
 }
 
 /** Create annotated tag locally if missing. */
 function ensureTag(tag, version) {
   const tags = listVersionTags();
   if (tags.includes(tag)) {
+    if (run(`git rev-parse refs/tags/${tag}^{commit}`) !== run('git rev-parse HEAD')) {
+      throw new Error(`Tag ${tag} points to a different commit. Check the release before retrying.`);
+    }
     console.log(`Tag ${tag} already exists, reusing it.`);
     return;
   }
@@ -934,11 +956,12 @@ function ensureTag(tag, version) {
 }
 
 /** Upload release via gh CLI (assets are positional file args in gh 2.x+). */
-function publishRelease({ tag, title, notesPath, assets }) {
+function publishRelease({ tag, title, notesPath, assets, verifyTag }) {
   const parts = [
     'gh release create',
     tag,
     `--repo ${REPO}`,
+    verifyTag ? '--verify-tag' : `--target ${run('git rev-parse HEAD')}`,
     `--title ${JSON.stringify(title)}`,
     `--notes-file ${JSON.stringify(notesPath)}`,
     ...assets.map(file => JSON.stringify(file)),
@@ -1050,11 +1073,10 @@ function main() {
   }
 
   ensureTag(tag, version);
-  publishRelease({ tag, title, notesPath, assets });
+  if (options.push) pushRelease(tag);
+  publishRelease({ tag, title, notesPath, assets, verifyTag: options.push });
 
-  if (options.push) {
-    pushRelease(tag);
-  } else {
+  if (!options.push) {
     console.log('\nPush when ready:');
     console.log(`  git push origin HEAD && git push origin ${tag}`);
   }
